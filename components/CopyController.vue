@@ -52,6 +52,14 @@ function copyGames(games: Game[]) {
       return;
     }
 
+    const roundsPlayed = game.score
+      ? game.score.team1 + game.score.team2
+      : props.games.reduce(
+          (total, map) =>
+            total + (map.score ? map.score.team1 + map.score.team2 : 0),
+          0,
+        );
+
     const elements = [
       targetStats.playerName,
       targetStats.agent,
@@ -66,7 +74,7 @@ function copyGames(games: Game[]) {
       targetStats.bothRoundStats.firstKills,
       targetStats.bothRoundStats.firstDeaths,
       targetStats.bothRoundStats.killAssistTradeSurvivePercentage,
-      game.score!.team1 + game.score!.team2, // Total rounds played
+      roundsPlayed,
     ];
 
     textToCopy += elements.join("\t") + "\n";
