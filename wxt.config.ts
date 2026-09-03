@@ -8,7 +8,7 @@ export default defineConfig({
     plugins: [tailwindcss()],
   }),
   manifest: {
-    permissions: ["storage"],
+    permissions: ["storage", "clipboardRead"],
   },
   autoIcons: {
     baseIconPath: "assets/VLREXT.png",

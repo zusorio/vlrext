@@ -1,3 +1,12 @@
 # VLREXT
 
-Copy data from VLR matches as spreadsheet
+Browser helpers for Valorant production workflows.
+
+- Copy VLR match statistics as spreadsheet-ready data.
+- Paste a three-column map-veto match box into the Barracks map editor, review
+  the parsed teams/maps/sides, and fill the unsaved BO3, BO5, or BO5 Advantage
+  form locally.
+
+The Barracks importer never reads a workbook and never saves, publishes, or
+previews a graphic. It only processes the copied cells that the user explicitly
+asks it to read from the clipboard.

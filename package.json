@@ -1,6 +1,6 @@
 {
   "name": "vlrext",
-  "description": "Copy match stats from VLR.gg as spreadsheet data",
+  "description": "Valorant workflow helpers for VLR.gg and Barracks.gg",
   "private": true,
   "version": "0.0.0",
   "type": "module",
