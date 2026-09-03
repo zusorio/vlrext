@@ -7,9 +7,25 @@ export default defineConfig({
   vite: () => ({
     plugins: [tailwindcss()],
   }),
-  manifest: {
-    permissions: ["storage", "clipboardRead"],
-  },
+  manifest: (env) => ({
+    permissions: [
+      "storage",
+      "clipboardRead",
+      ...(env.browser === "firefox"
+        ? [
+            "webRequest",
+            "webRequestBlocking",
+            ...(env.manifestVersion === 3
+              ? ["webRequestFilterResponse"]
+              : []),
+            "https://*.barracks.gg/*",
+          ]
+        : []),
+    ],
+    ...(env.browser === "firefox" && env.manifestVersion === 3
+      ? { host_permissions: ["https://*.barracks.gg/*"] }
+      : {}),
+  }),
   autoIcons: {
     baseIconPath: "assets/VLREXT.png",
   },
