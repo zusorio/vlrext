@@ -1,4 +1,5 @@
 import BarracksMapImporter from "@/components/BarracksMapImporter.vue";
+import "@/assets/main.css";
 
 export default defineContentScript({
   matches: ["https://controller.barracks.gg/*"],

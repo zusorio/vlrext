@@ -53,16 +53,23 @@ async function readClipboard(fillForm: boolean) {
 </script>
 
 <template>
-  <aside class="barracks-importer" aria-label="VLREXT map veto importer">
-    <header>
-      <div class="brand">
-        <strong>VLREXT</strong>
-        <span>Map veto</span>
+  <aside
+    class="my-[18px] box-border w-full rounded-[10px] border border-[#2b3445] bg-[#101722] text-[13px] leading-[1.4] text-[#eef2f7] shadow-[0_10px_28px_rgb(0_0_0_/_28%)] [font-family:Inter,ui-sans-serif,system-ui,sans-serif]"
+    aria-label="VLREXT map veto importer"
+  >
+    <header
+      class="flex items-center justify-between gap-[14px] px-3 py-2.5 max-[760px]:flex-col max-[760px]:items-start"
+    >
+      <div class="flex items-baseline gap-[7px] whitespace-nowrap">
+        <strong class="tracking-[0.06em] text-[#ff4655]">VLREXT</strong>
+        <span class="text-[#aeb8c6]">Map veto</span>
       </div>
 
-      <div class="actions">
+      <div
+        class="flex items-center gap-[7px] max-[760px]:w-full max-[760px]:flex-wrap"
+      >
         <button
-          class="secondary"
+          class="cursor-pointer whitespace-nowrap rounded-[7px] bg-[#273244] px-2.5 py-[7px] font-[650] text-[#e5eaf0] enabled:hover:bg-[#344258] disabled:cursor-not-allowed disabled:opacity-45 max-[760px]:flex-1"
           type="button"
           :disabled="Boolean(busyAction)"
           @click="readClipboard(false)"
@@ -70,7 +77,7 @@ async function readClipboard(fillForm: boolean) {
           {{ busyAction === "read" ? "Reading…" : "Read clipboard" }}
         </button>
         <button
-          class="primary"
+          class="cursor-pointer whitespace-nowrap rounded-[7px] bg-[#ff4655] px-2.5 py-[7px] font-[650] text-white enabled:hover:bg-[#ff5b68] disabled:cursor-not-allowed disabled:opacity-45 max-[760px]:flex-1"
           type="button"
           :disabled="Boolean(busyAction)"
           @click="readClipboard(true)"
@@ -78,7 +85,7 @@ async function readClipboard(fillForm: boolean) {
           {{ busyAction === "fill" ? "Filling…" : "Read & fill" }}
         </button>
         <button
-          class="details-button"
+          class="min-w-[58px] cursor-pointer whitespace-nowrap rounded-[7px] bg-[#273244] px-2.5 py-[7px] font-[650] text-[#e5eaf0] hover:bg-[#344258] max-[760px]:flex-1"
           type="button"
           :aria-expanded="!collapsed"
           @click="collapsed = !collapsed"
@@ -88,55 +95,92 @@ async function readClipboard(fillForm: boolean) {
       </div>
     </header>
 
-    <p v-if="status" class="compact-status" :class="statusType">
+    <p
+      v-if="status"
+      class="m-0 border-t border-[#2b3445] px-3 py-[7px] text-[12px]"
+      :class="{
+        'text-[#b8c0cc]': statusType === 'neutral',
+        'text-[#8ee6b4]': statusType === 'success',
+        'text-[#ffadb5]': statusType === 'error',
+      }"
+    >
       {{ status }}
     </p>
 
-    <div v-if="!collapsed" class="panel-body">
+    <div v-if="!collapsed" class="border-t border-[#2b3445] p-3">
       <template v-if="clipboardText && parseResult.ok">
-        <section class="preview">
-          <div class="format-badge">{{ parseResult.value.format }}</div>
-          <div class="matchup">
-            <strong>Team A · {{ parseResult.value.team1 }}</strong>
-            <span>vs</span>
-            <strong>Team B · {{ parseResult.value.team2 }}</strong>
+        <section
+          class="relative rounded-lg border border-[#2b3445] bg-[#151e2b]"
+        >
+          <div
+            class="absolute top-2 right-[9px] rounded-full bg-[#273244] px-[7px] py-0.5 text-[10px] font-bold text-[#cbd5e1]"
+          >
+            {{ parseResult.value.format }}
           </div>
-          <div class="ban-grid">
+          <div
+            class="grid grid-cols-[1fr_auto_1fr] gap-2 px-2.5 pt-[30px] pb-2.5 text-center"
+          >
+            <strong class="text-right">
+              Team A · {{ parseResult.value.team1 }}
+            </strong>
+            <span class="text-[#8792a2]">vs</span>
+            <strong class="text-left">
+              Team B · {{ parseResult.value.team2 }}
+            </strong>
+          </div>
+          <div
+            class="grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-1 border-t border-[#2b3445] px-2.5 py-2 text-[#b8c0cc]"
+          >
             <template v-if="parseResult.value.team1Bans.length">
               <span>{{ parseResult.value.team1 }} bans</span>
-              <b>{{ parseResult.value.team1Bans.join(", ") }}</b>
+              <b class="font-semibold text-[#eef2f7]">
+                {{ parseResult.value.team1Bans.join(", ") }}
+              </b>
             </template>
             <template v-if="parseResult.value.team2Bans.length">
               <span>{{ parseResult.value.team2 }} bans</span>
-              <b>{{ parseResult.value.team2Bans.join(", ") }}</b>
+              <b class="font-semibold text-[#eef2f7]">
+                {{ parseResult.value.team2Bans.join(", ") }}
+              </b>
             </template>
           </div>
-          <ol>
-            <li v-for="(map, index) in parseResult.value.maps" :key="index">
+          <ol
+            class="m-0 list-none divide-y divide-[#2b3445] border-t border-[#2b3445] p-0"
+          >
+            <li
+              v-for="(map, index) in parseResult.value.maps"
+              :key="index"
+              class="m-0 flex flex-col gap-0.5 px-2.5 py-2"
+            >
               <b>Map {{ index + 1 }} · {{ map.map }}</b>
-              <span>
+              <span class="text-[12px] text-[#9eabbc]">
                 Selected by {{ map.selectedBy }} · Defense {{ map.defense }}
               </span>
             </li>
           </ol>
         </section>
 
-        <ul v-if="parseResult.warnings.length" class="messages warning">
+        <ul
+          v-if="parseResult.warnings.length"
+          class="mt-2.5 list-disc rounded-lg bg-[#392d13] py-[9px] pr-2.5 pl-7 text-[#ffe09a]"
+        >
           <li v-for="warning in parseResult.warnings" :key="warning">
             {{ warning }}
           </li>
         </ul>
       </template>
 
-      <ul v-else-if="clipboardText && !parseResult.ok" class="messages error">
+      <ul
+        v-else-if="clipboardText && !parseResult.ok"
+        class="m-0 list-disc rounded-lg bg-[#3a1419] py-[9px] pr-2.5 pl-7 text-[#ffb5bc]"
+      >
         <li v-for="error in parseResult.errors" :key="error">{{ error }}</li>
       </ul>
 
-      <p v-else class="empty-state">
+      <p v-else class="m-0 text-center text-[#aeb8c6]">
         Copy one complete three-column map-veto box, then choose an action
         above.
       </p>
-
     </div>
   </aside>
 </template>
@@ -145,237 +189,5 @@ async function readClipboard(fillForm: boolean) {
 :host {
   display: block;
   width: 100%;
-}
-</style>
-
-<style scoped>
-.barracks-importer {
-  box-sizing: border-box;
-  width: 100%;
-  margin: 18px 0;
-  border: 1px solid #2b3445;
-  border-radius: 10px;
-  background: #101722;
-  color: #eef2f7;
-  box-shadow: 0 10px 28px rgb(0 0 0 / 28%);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  font-size: 13px;
-  line-height: 1.4;
-}
-
-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 10px 12px;
-}
-
-.brand {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  white-space: nowrap;
-}
-
-.brand strong {
-  color: #ff4655;
-  letter-spacing: 0.06em;
-}
-
-.brand span,
-.empty-state,
-.safety-note {
-  color: #aeb8c6;
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-button {
-  border: 0;
-  border-radius: 7px;
-  cursor: pointer;
-  padding: 7px 10px;
-  font: inherit;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
-.primary {
-  background: #ff4655;
-  color: #fff;
-}
-
-.primary:hover:not(:disabled) {
-  background: #ff5b68;
-}
-
-.secondary,
-.details-button {
-  background: #273244;
-  color: #e5eaf0;
-}
-
-.secondary:hover:not(:disabled),
-.details-button:hover {
-  background: #344258;
-}
-
-.details-button {
-  min-width: 58px;
-}
-
-.compact-status {
-  margin: 0;
-  border-top: 1px solid #2b3445;
-  padding: 7px 12px;
-  color: #b8c0cc;
-  font-size: 12px;
-}
-
-.compact-status.success {
-  color: #8ee6b4;
-}
-
-.compact-status.error {
-  color: #ffadb5;
-}
-
-.panel-body {
-  border-top: 1px solid #2b3445;
-  padding: 12px;
-}
-
-.preview {
-  position: relative;
-  border: 1px solid #2b3445;
-  border-radius: 8px;
-  background: #151e2b;
-}
-
-.format-badge {
-  position: absolute;
-  top: 8px;
-  right: 9px;
-  border-radius: 999px;
-  background: #273244;
-  color: #cbd5e1;
-  padding: 2px 7px;
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.matchup {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: 8px;
-  padding: 30px 10px 10px;
-  text-align: center;
-}
-
-.matchup strong:first-child {
-  text-align: right;
-}
-
-.matchup strong:last-child {
-  text-align: left;
-}
-
-.matchup span {
-  color: #8792a2;
-}
-
-.ban-grid {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 10px;
-  padding: 8px 10px;
-  border-top: 1px solid #2b3445;
-  color: #b8c0cc;
-}
-
-.ban-grid b {
-  color: #eef2f7;
-  font-weight: 600;
-}
-
-ol {
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid #2b3445;
-  list-style: none;
-}
-
-li {
-  margin: 0;
-}
-
-ol li {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 10px;
-}
-
-ol li + li {
-  border-top: 1px solid #2b3445;
-}
-
-ol span {
-  color: #9eabbc;
-  font-size: 12px;
-}
-
-.messages {
-  margin: 0;
-  border-radius: 8px;
-  padding: 9px 10px 9px 28px;
-}
-
-.messages.error {
-  background: #3a1419;
-  color: #ffb5bc;
-}
-
-.messages.warning {
-  margin-top: 10px;
-  background: #392d13;
-  color: #ffe09a;
-}
-
-.empty-state {
-  margin: 0;
-  text-align: center;
-}
-
-.safety-note {
-  margin: 9px 0 0;
-  text-align: center;
-  font-size: 11px;
-}
-
-@media (max-width: 760px) {
-  header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .actions {
-    width: 100%;
-    flex-wrap: wrap;
-  }
-
-  .actions button {
-    flex: 1;
-  }
 }
 </style>
