@@ -80,20 +80,22 @@ export function parseBarracksMapVeto(text: string): MapVetoParseResult {
   const matchupIndex = rows.findIndex(
     (row) => normalize(cell(row, 1)) === "vs" && cell(row, 0) && cell(row, 2),
   );
-  if (matchupIndex < 0) {
+  const mapVetoHeaderIndex = rows.findIndex(
+    (row) => optionKey(cell(row, 0)) === "mapvetoes",
+  );
+  const boxHeaderIndex = matchupIndex >= 0 ? matchupIndex : mapVetoHeaderIndex;
+  if (boxHeaderIndex < 0) {
     return {
       ok: false,
       errors: [
-        "Could not find the matchup row. Copy the complete three-column match box, including the team names.",
+        "Could not find the matchup or Map Vetoes header. Copy the complete three-column map-veto box.",
       ],
     };
   }
 
-  const displayedTeam1 = cell(rows[matchupIndex], 0);
-  const displayedTeam2 = cell(rows[matchupIndex], 2);
   const teamHeaderIndex = rows.findIndex(
     (row, index) =>
-      index > matchupIndex &&
+      index > boxHeaderIndex &&
       normalize(cell(row, 0)) === "team a" &&
       normalize(cell(row, 2)) === "team b",
   );
@@ -104,10 +106,31 @@ export function parseBarracksMapVeto(text: string): MapVetoParseResult {
     };
   }
 
+  const seedTeam = (label: "highseed" | "lowseed") =>
+    cell(
+      rows.find(
+        (row, index) =>
+          index > boxHeaderIndex &&
+          index < teamHeaderIndex &&
+          optionKey(cell(row, 0)) === label,
+      ),
+      1,
+    );
+  const displayedTeam1 =
+    matchupIndex >= 0 ? cell(rows[matchupIndex], 0) : seedTeam("highseed");
+  const displayedTeam2 =
+    matchupIndex >= 0 ? cell(rows[matchupIndex], 2) : seedTeam("lowseed");
+  if (!displayedTeam1 || !displayedTeam2) {
+    errors.push("The High Seed / Low Seed names are incomplete.");
+  }
+
   // Barracks Team 1/2 deliberately follows the sheet's Team A/B assignment,
   // not the left/right order in the matchup header.
   const team1 = cell(rows[teamHeaderIndex + 1], 0);
-  const team2 = cell(rows[teamHeaderIndex + 1], 2);
+  // Some sheet versions place Team B's name in the middle cell even though
+  // the Team B heading itself is in the third cell.
+  const team2 =
+    cell(rows[teamHeaderIndex + 1], 2) || cell(rows[teamHeaderIndex + 1], 1);
   if (!team1 || !team2) {
     errors.push("The Team A / Team B names are incomplete.");
   }
@@ -116,11 +139,26 @@ export function parseBarracksMapVeto(text: string): MapVetoParseResult {
     optionKey(displayedTeam1),
     optionKey(displayedTeam2),
   ]);
-  if (team1 && !matchupKeys.has(optionKey(team1))) {
-    errors.push(`Team A (${team1}) does not match either team in the matchup.`);
+  const teamSource = matchupIndex >= 0 ? "matchup" : "seed assignments";
+  if (
+    displayedTeam1 &&
+    displayedTeam2 &&
+    team1 &&
+    !matchupKeys.has(optionKey(team1))
+  ) {
+    errors.push(
+      `Team A (${team1}) does not match either team in the ${teamSource}.`,
+    );
   }
-  if (team2 && !matchupKeys.has(optionKey(team2))) {
-    errors.push(`Team B (${team2}) does not match either team in the matchup.`);
+  if (
+    displayedTeam1 &&
+    displayedTeam2 &&
+    team2 &&
+    !matchupKeys.has(optionKey(team2))
+  ) {
+    errors.push(
+      `Team B (${team2}) does not match either team in the ${teamSource}.`,
+    );
   }
 
   const vetoIndex = rows.findIndex(

@@ -133,10 +133,10 @@ async function readClipboard(fillForm: boolean) {
       </ul>
 
       <p v-else class="empty-state">
-        Copy one complete three-column match box, then choose an action above.
+        Copy one complete three-column map-veto box, then choose an action
+        above.
       </p>
 
-      <p class="safety-note">Never saves, publishes, or opens the preview.</p>
     </div>
   </aside>
 </template>
