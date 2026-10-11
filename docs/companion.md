@@ -9,17 +9,17 @@ under Companion matches in the Barracks map editor.
 2. Click **Connect** and grant the browser access to that Companion host. The
    workbook index lists all exposed tabs; each starts disabled.
 3. Enable the sheets to fetch. Each row shows its workbook, parsed match count,
-   last successful fetch, and any error.
+   stale status, and any error.
 4. Search the matches and check those relevant to your workflow. **Preview** shows
    the parsed scores, map data, rosters, and reconciliation diagnostics.
 5. In Barracks, choose one of those relevant matches and click **Fill veto**.
    Review and save the resulting form manually. Clipboard import stays available.
 
-Enabled sheets and the sheet index refresh once a minute through a background
-browser alarm, including when Settings and Barracks are closed. Browser suspension
-can delay alarms. **Refresh now** also works on demand. The displayed timestamp is
-when VLREXT fetched Companion's response; Companion may itself serve cached sheet
-data. This integration does not authenticate with Google directly.
+Enabled sheets and the sheet index refresh every second while Companion Settings
+or the Barracks match picker is open. A background browser alarm refreshes once a
+minute when those views are closed; browser suspension can delay that fallback.
+Companion may itself serve cached sheet data. This integration does not
+authenticate with Google directly.
 
 Selections persist in local extension storage. They use sheet, stage, match
 number, team names, and scheduling information rather than row numbers. Repeated
@@ -33,7 +33,7 @@ endpoint or disconnecting clears the connection's active sheets and selections.
 Reconnect to the same endpoint to rediscover tabs while preserving selections.
 
 Failed fetches retain the last successful rows, show the error, and mark their
-matches stale. Data also becomes stale after two minutes without a successful
+matches stale. Data also becomes stale after five seconds without a successful
 fetch. Stale or incomplete vetoes cannot fill Barracks. Scores with genuine
 conflicts remain visible; reconciliation follows the shared parser's veto priority.
 
@@ -47,9 +47,10 @@ GET, omit cookies, reject redirects, and time out after 15 seconds.
 `CompanionService` owns a serialized queue in the background page/service worker.
 All extension pages and content scripts send commands to that owner; it coalesces
 overlapping refresh requests and fetches at most three sheets concurrently. The
-browser adapter registers message handlers, the one-minute alarm, and the action
-that opens Settings. Optional HTTP/HTTPS host access is requested for the chosen
-host when connecting, rather than granted for every host at install time.
+browser adapter registers message handlers, the background fallback alarm, and
+the action that opens Settings. Optional HTTP/HTTPS host access is requested for
+the chosen host when connecting, rather than granted for every host at install
+time.
 
 `companionConfig` stores endpoint, enabled sheet keys, and selected match keys.
 `companionState` stores the sheet index and last successful column-keyed snapshots

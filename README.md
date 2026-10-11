@@ -13,7 +13,8 @@ Browser helpers for Valorant production workflows.
   values and conflicting scores remain visible. Reconciliation prefers veto
   names/sides and corrects repeated map labels while retaining the original data.
 - Connect a Companion Google Sheets instance, enable individual tabs, and select
-  relevant matches for the Barracks match picker. Active sheets refresh every minute.
+  relevant matches for the Barracks match picker. Active sheets refresh every
+  second while Companion is open.
 
 The Barracks importer reads the clipboard on request and fills only the map-veto
 form. It never saves, publishes, or previews a graphic. Companion JSON and pasted

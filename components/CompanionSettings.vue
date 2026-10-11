@@ -3,7 +3,7 @@ import {
   endpointPermission,
   normalizeEndpoint,
 } from "@/utils/companion/client";
-import { DEFAULT_ENDPOINT } from "@/utils/companion/types";
+import { DEFAULT_ENDPOINT, STALE_AFTER_MS } from "@/utils/companion/types";
 import { toMapVeto } from "@/utils/matchSheet";
 import ActionButton from "./ActionButton.vue";
 import InlineNotice from "./InlineNotice.vue";
@@ -22,10 +22,7 @@ watch(
     endpoint.value = value || DEFAULT_ENDPOINT;
   },
 );
-const locked = computed(
-  () =>
-    loading.value || busy.value || connecting.value || state.value.refreshing,
-);
+const locked = computed(() => loading.value || busy.value || connecting.value);
 const filteredMatches = computed(() =>
   matches.value.filter((item) =>
     `${item.label} ${item.sheet.name} ${item.sheet.workbookTitle}`
@@ -44,8 +41,16 @@ const previewMatch = computed(() =>
   ),
 );
 const ready = (match: Parameters<typeof toMapVeto>[0]) => toMapVeto(match).ok;
-const time = (value: number | null | undefined) =>
-  value ? new Date(value).toLocaleTimeString() : "Not fetched yet";
+const sheetStatus = (key: string) => {
+  const sheetMatches = matches.value.filter((item) => item.sheet.key === key);
+  const cache = state.value.caches[key];
+  const stale =
+    !!state.value.error ||
+    !!cache?.error ||
+    !cache?.fetchedAt ||
+    Date.now() - cache.fetchedAt > STALE_AFTER_MS;
+  return `${sheetMatches.length} matches${stale ? " · Stale data" : ""}`;
+};
 async function connect() {
   error.value = "";
   connecting.value = true;
@@ -117,24 +122,18 @@ function unavailableLabel(key: string) {
       </form>
       <InlineNotice>
         Use the instance URL or paste its /spreadsheets link. Enabled sheets
-        refresh every minute while the browser is running.
+        refresh every second while Companion is open.
       </InlineNotice>
       <InlineNotice v-if="config.endpoint">
         Connected address: {{ config.endpoint }}
       </InlineNotice>
       <div v-if="config.endpoint" class="flex flex-wrap items-center gap-2.5">
-        <ActionButton :disabled="locked" @click="command({ type: 'refresh' })">
-          {{ state.refreshing ? "Refreshing…" : "Refresh now" }}
-        </ActionButton>
         <ActionButton
           :disabled="locked"
           @click="command({ type: 'disconnect' })"
         >
           Disconnect
         </ActionButton>
-        <span class="text-xs text-[#aeb8c6]">
-          Sheet list checked: {{ time(state.discoveredAt) }}
-        </span>
       </div>
       <InlineNotice v-if="error || state.error" role="alert" tone="error">
         {{ error || state.error }}
@@ -192,7 +191,7 @@ function unavailableLabel(key: string) {
             >
               {{
                 config.enabledSheets.includes(sheet.key)
-                  ? `${matches.filter((item) => item.sheet.key === sheet.key).length} matches · ${time(state.caches[sheet.key]?.fetchedAt)}`
+                  ? sheetStatus(sheet.key)
                   : "Disabled"
               }}
             </span>

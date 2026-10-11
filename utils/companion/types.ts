@@ -3,8 +3,9 @@ import type { ParsedMatch } from "../matchSheet/types";
 export const CONFIG_KEY = "companionConfig";
 export const STATE_KEY = "companionState";
 export const DEFAULT_ENDPOINT = "http://127.0.0.1:8000/instance/Google_Sheets";
-export const REFRESH_MINUTES = 1;
-export const STALE_AFTER_MS = 2 * 60_000;
+export const REFRESH_INTERVAL_MS = 1_000;
+export const BACKGROUND_REFRESH_MINUTES = 1;
+export const STALE_AFTER_MS = 5_000;
 
 export interface CompanionConfig {
   endpoint: string;

@@ -1,8 +1,8 @@
 import { endpointPermission } from "./client";
 import { CompanionService } from "./service";
 import {
+  BACKGROUND_REFRESH_MINUTES,
   CONFIG_KEY,
-  REFRESH_MINUTES,
   type CompanionCommand,
   type CompanionConfig,
 } from "./types";
@@ -23,7 +23,9 @@ export function startCompanionBackground() {
       return;
     }
     if (!(await browser.alarms.get(ALARM)))
-      await browser.alarms.create(ALARM, { periodInMinutes: REFRESH_MINUTES });
+      await browser.alarms.create(ALARM, {
+        periodInMinutes: BACKGROUND_REFRESH_MINUTES,
+      });
   };
   browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (

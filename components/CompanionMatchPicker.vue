@@ -4,8 +4,7 @@ import ActionButton from "./ActionButton.vue";
 import InlineNotice from "./InlineNotice.vue";
 import MatchSheetDetails from "./MatchSheetDetails.vue";
 
-const { config, state, loading, busy, error, relevant, command } =
-  useCompanion();
+const { config, state, loading, error, relevant } = useCompanion();
 const selected = ref("");
 const filling = ref(false);
 const details = ref(false);
@@ -24,8 +23,6 @@ const veto = computed(() => (item.value ? toMapVeto(item.value.match) : null));
 const unavailable = computed(
   () => config.value.selectedMatches.length - relevant.value.length,
 );
-const fetchedTime = (value: number | null | undefined) =>
-  value ? new Date(value).toLocaleTimeString() : "Not fetched yet";
 async function fill() {
   const current = item.value;
   const parsed = veto.value;
@@ -49,14 +46,6 @@ async function fill() {
       <strong class="mr-auto">Companion matches</strong>
       <ActionButton size="compact" @click="browser.runtime.openOptionsPage()">
         Settings
-      </ActionButton>
-      <ActionButton
-        v-if="config.endpoint"
-        size="compact"
-        :disabled="busy || state.refreshing || filling"
-        @click="command({ type: 'refresh' })"
-      >
-        {{ state.refreshing ? "Refreshing…" : "Refresh" }}
       </ActionButton>
     </div>
     <InlineNotice v-if="loading">Loading Companion…</InlineNotice>
@@ -100,13 +89,9 @@ async function fill() {
         </ActionButton>
       </div>
       <template v-if="item">
-        <InlineNotice>
-          {{ item.sheet.name }} · Last fetched
-          {{ fetchedTime(state.caches[item.sheet.key]?.fetchedAt) }}
-          · Refreshes every minute
-        </InlineNotice>
         <InlineNotice v-if="item.stale" tone="warning">
-          Companion data is stale. Refresh successfully before filling.
+          Companion data is stale. Waiting for a successful refresh before
+          filling.
         </InlineNotice>
         <InlineNotice v-if="state.caches[item.sheet.key]?.error" tone="warning">
           {{ state.caches[item.sheet.key]?.error }}
