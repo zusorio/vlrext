@@ -1,4 +1,4 @@
-import { cell, knownText, nameKey, normalize, type Grid } from "./grid.js";
+import { cell, knownText, nameKey, normalize, type Grid } from "./grid";
 import type {
   Diagnostic,
   IdentityBlock,
@@ -12,7 +12,7 @@ import type {
   TeamPair,
   VetoAction,
   VetoBlock,
-} from "./types.js";
+} from "./types";
 
 export const source = (row: number, column: number): SourceCell => ({
   row: row + 1,
@@ -80,12 +80,12 @@ function parseIdentity(grid: Grid, start: number, end: number): IdentityBlock {
   )[0];
   let matchup: TeamPair | null = null;
   if (vs) {
+    const row = grid[vs.row] ?? [];
     let left = vs.column - 1;
     let right = vs.column + 1;
     while (left >= 0 && !cell(grid, vs.row, left)) left -= 1;
-    while (right < grid[vs.row].length && !cell(grid, vs.row, right))
-      right += 1;
-    if (left >= 0 && right < grid[vs.row].length) {
+    while (right < row.length && !cell(grid, vs.row, right)) right += 1;
+    if (left >= 0 && right < row.length) {
       matchup = {
         left: text(grid, vs.row, left, "identity"),
         right: text(grid, vs.row, right, "identity"),

@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import MatchSheetDetails from "./MatchSheetDetails.vue";
 import CompanionMatchPicker from "./CompanionMatchPicker.vue";
-import { parseClipboardMatches } from "@/utils/matchSheet";
 import {
-  fillBarracksMapVeto,
-  parseBarracksMapVeto,
-} from "@/utils/barracksMapVeto";
+  parseClipboardMatches,
+  parseClipboardMapVeto,
+} from "@/utils/matchSheet";
+import ActionButton from "./ActionButton.vue";
 
 const clipboardText = ref("");
 const collapsed = ref(true);
 const busyAction = ref<"read" | "fill" | null>(null);
 const status = ref("");
 const statusType = ref<"neutral" | "success" | "error">("neutral");
-const parseResult = computed(() => parseBarracksMapVeto(clipboardText.value));
+const parseResult = computed(() => parseClipboardMapVeto(clipboardText.value));
 const parsedMatches = computed(() => {
   try {
     return parseClipboardMatches(clipboardText.value).matches;
@@ -30,7 +30,7 @@ async function readClipboard(fillForm: boolean) {
   try {
     const text = await navigator.clipboard.readText();
     clipboardText.value = text;
-    const parsed = parseBarracksMapVeto(text);
+    const parsed = parseClipboardMapVeto(text);
 
     if (!parsed.ok) {
       status.value = "Clipboard does not contain a valid map-veto box.";
@@ -64,7 +64,7 @@ async function readClipboard(fillForm: boolean) {
 
 <template>
   <aside
-    class="my-[18px] box-border w-full rounded-[10px] border border-[#2b3445] bg-[#101722] text-[13px] leading-[1.4] text-[#eef2f7] shadow-[0_10px_28px_rgb(0_0_0_/_28%)] [font-family:Inter,ui-sans-serif,system-ui,sans-serif]"
+    class="my-[18px] block box-border w-full rounded-[10px] border border-[#2b3445] bg-[#101722] text-[13px] leading-[1.4] text-[#eef2f7] shadow-[0_10px_28px_rgb(0_0_0_/_28%)] [font-family:Inter,ui-sans-serif,system-ui,sans-serif]"
     aria-label="VLREXT map veto importer"
   >
     <header
@@ -78,30 +78,34 @@ async function readClipboard(fillForm: boolean) {
       <div
         class="flex items-center gap-[7px] max-[760px]:w-full max-[760px]:flex-wrap"
       >
-        <button
-          class="cursor-pointer whitespace-nowrap rounded-[7px] bg-[#273244] px-2.5 py-[7px] font-[650] text-[#e5eaf0] enabled:hover:bg-[#344258] disabled:cursor-not-allowed disabled:opacity-45 max-[760px]:flex-1"
+        <ActionButton
+          class="max-[760px]:flex-1"
+          size="compact"
           type="button"
           :disabled="Boolean(busyAction)"
           @click="readClipboard(false)"
         >
           {{ busyAction === "read" ? "Reading…" : "Read clipboard" }}
-        </button>
-        <button
-          class="cursor-pointer whitespace-nowrap rounded-[7px] bg-[#ff4655] px-2.5 py-[7px] font-[650] text-white enabled:hover:bg-[#ff5b68] disabled:cursor-not-allowed disabled:opacity-45 max-[760px]:flex-1"
+        </ActionButton>
+        <ActionButton
+          class="max-[760px]:flex-1"
+          variant="primary"
+          size="compact"
           type="button"
           :disabled="Boolean(busyAction)"
           @click="readClipboard(true)"
         >
           {{ busyAction === "fill" ? "Filling…" : "Read & fill" }}
-        </button>
-        <button
-          class="min-w-[58px] cursor-pointer whitespace-nowrap rounded-[7px] bg-[#273244] px-2.5 py-[7px] font-[650] text-[#e5eaf0] hover:bg-[#344258] max-[760px]:flex-1"
+        </ActionButton>
+        <ActionButton
+          class="min-w-[58px] max-[760px]:flex-1"
+          size="compact"
           type="button"
           :aria-expanded="!collapsed"
           @click="collapsed = !collapsed"
         >
           {{ collapsed ? "Details" : "Hide" }}
-        </button>
+        </ActionButton>
       </div>
     </header>
 
@@ -207,10 +211,3 @@ async function readClipboard(fillForm: boolean) {
     </div>
   </aside>
 </template>
-
-<style>
-:host {
-  display: block;
-  width: 100%;
-}
-</style>

@@ -1,4 +1,3 @@
-import { browser } from "wxt/browser";
 import { endpointPermission } from "./client";
 import { CompanionService } from "./service";
 import {

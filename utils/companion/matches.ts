@@ -1,12 +1,12 @@
-import { parseCompanionMatches } from "../matchSheet/index.js";
-import { nameKey } from "../matchSheet/grid.js";
-import type { ParsedMatch } from "../matchSheet/types.js";
+import { parseCompanionMatches } from "../matchSheet/index";
+import { nameKey } from "../matchSheet/grid";
+import type { ParsedMatch } from "../matchSheet/types";
 import {
   STALE_AFTER_MS,
   type CompanionConfig,
   type CompanionMatch,
   type CompanionState,
-} from "./types.js";
+} from "./types";
 
 export function matchIdentity(sheetKey: string, match: ParsedMatch) {
   const identity = match.blocks.identity;
@@ -73,10 +73,12 @@ export function availableMatches(
       // Repeated headings sometimes contain separate three-/five-panel copies.
       // Distinguish their structure without tying a saved selection to row offsets
       // or mutable map names/scores. Identical copies remain ambiguous.
-      const identities = parsed.map((match, index) =>
-        baseCounts.get(baseIdentities[index])! > 1
+      const identities = parsed.map((match, index) => {
+        const baseIdentity =
+          baseIdentities[index] ?? matchIdentity(sheet.key, match);
+        return baseCounts.get(baseIdentity)! > 1
           ? JSON.stringify([
-              ...JSON.parse(baseIdentities[index]),
+              ...JSON.parse(baseIdentity),
               "layout",
               match.format,
               match.mapPanels.map((panel) => [
@@ -87,8 +89,8 @@ export function availableMatches(
                 block.maps.map((map) => map.mapNumber),
               ),
             ])
-          : baseIdentities[index],
-      );
+          : baseIdentity;
+      });
       const counts = new Map<string, number>();
       identities.forEach((key) => counts.set(key, (counts.get(key) ?? 0) + 1));
       const stale =
@@ -96,13 +98,20 @@ export function availableMatches(
         !!cache.error ||
         !cache.fetchedAt ||
         now - cache.fetchedAt > STALE_AFTER_MS;
-      return parsed.map((match, index) => ({
-        key: identities[index],
-        sheet,
-        match,
-        label: `${matchLabel(match)}${baseCounts.get(baseIdentities[index])! > 1 ? ` · Sheet row ${match.startRow}` : ""}`,
-        ambiguous: counts.get(identities[index])! > 1,
-        stale,
-      }));
+      return parsed.flatMap((match, index) => {
+        const key = identities[index];
+        if (!key) return [];
+        const baseIdentity = baseIdentities[index] ?? key;
+        return [
+          {
+            key,
+            sheet,
+            match,
+            label: `${matchLabel(match)}${baseCounts.get(baseIdentity)! > 1 ? ` · Sheet row ${match.startRow}` : ""}`,
+            ambiguous: (counts.get(key) ?? 0) > 1,
+            stale,
+          },
+        ];
+      });
     });
 }

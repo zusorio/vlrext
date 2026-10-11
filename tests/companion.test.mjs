@@ -1,10 +1,10 @@
-import assert from "node:assert/strict";
-import { after, test } from "node:test";
-import { loadMatchParser } from "./loadMatchParser.mjs";
+import * as clientApi from "../utils/companion/client";
+import * as matchesApi from "../utils/companion/matches";
+import * as serviceApi from "../utils/companion/service";
+import * as typesApi from "../utils/companion/types";
 import { companion as rows, fullMatch } from "./matchSheetFixtures.mjs";
 
-const { companion: api, cleanup } = await loadMatchParser();
-after(cleanup);
+const api = { ...clientApi, ...matchesApi, ...serviceApi, ...typesApi };
 const endpoint = "http://companion.test:8000/instance/Google_Sheets";
 const sheet = (id = "book", name = "Matches") => ({
   key: JSON.stringify([id, name]),
@@ -73,15 +73,15 @@ test("endpoint normalization accepts instance and copied sheet URLs without dupl
     "/spreadsheets",
     "/spreadsheet?id=book&sheet=Matches#anchor",
   ])
-    assert.equal(api.normalizeEndpoint(`${endpoint}${path}`), endpoint);
-  assert.equal(api.endpointPermission(endpoint), "http://companion.test/*");
+    expect(api.normalizeEndpoint(`${endpoint}${path}`)).toBe(endpoint);
+  expect(api.endpointPermission(endpoint)).toBe("http://companion.test/*");
   for (const url of [
     "",
     "localhost:8000",
     "file:///tmp/data",
     "http://user:secret@companion.test",
   ])
-    assert.throws(() => api.normalizeEndpoint(url));
+    expect(() => api.normalizeEndpoint(url)).toThrow();
 });
 
 test("discovery includes every workbook tab, deduplicates links, and rebuilds requests on the chosen endpoint", () => {
@@ -95,13 +95,13 @@ test("discovery includes every workbook tab, deduplicates links, and rebuilds re
     "http://127.0.0.1:8000",
   );
   const found = api.discoverSheets(payload, endpoint);
-  assert.equal(found.length, 2);
+  expect(found.length).toBe(2);
   const url = new URL(api.sheetUrl(endpoint, found[0]));
-  assert.equal(url.origin, "http://companion.test:8000");
-  assert.equal(url.searchParams.get("sheet"), "Map & Scores");
-  assert.notEqual(found[0].key, found[1].key);
-  assert.throws(() => api.discoverSheets({ sheets: [] }, endpoint));
-  assert.throws(() =>
+  expect(url.origin).toBe("http://companion.test:8000");
+  expect(url.searchParams.get("sheet")).toBe("Map & Scores");
+  expect(found[0].key).not.toBe(found[1].key);
+  expect(() => api.discoverSheets({ sheets: [] }, endpoint)).toThrow();
+  expect(() =>
     api.discoverSheets(
       [
         {
@@ -112,7 +112,7 @@ test("discovery includes every workbook tab, deduplicates links, and rebuilds re
       ],
       endpoint,
     ),
-  );
+  ).toThrow();
 });
 
 test("HTTP client uses read-only requests, checks HTTP/JSON/row schemas, and bounds request duration", async () => {
@@ -123,28 +123,25 @@ test("HTTP client uses read-only requests, checks HTTP/JSON/row schemas, and bou
       url.endsWith("/spreadsheets") ? index(sheet()) : rows(fullMatch()),
     );
   });
-  assert.equal((await client.discover(endpoint)).length, 1);
-  assert.equal((await client.read(endpoint, sheet())).length, 23);
-  assert.equal(requests[0][1].credentials, "omit");
-  assert.equal(requests[0][1].redirect, "error");
-  assert.equal(requests[0][1].cache, "no-store");
-  await assert.rejects(
+  expect((await client.discover(endpoint)).length).toBe(1);
+  expect((await client.read(endpoint, sheet())).length).toBe(23);
+  expect(requests[0][1].credentials).toBe("omit");
+  expect(requests[0][1].redirect).toBe("error");
+  expect(requests[0][1].cache).toBe("no-store");
+  await expect(
     new api.CompanionClient(async () => json({}, 503)).discover(endpoint),
-    /HTTP 503/,
-  );
-  await assert.rejects(
+  ).rejects.toThrow(/HTTP 503/);
+  await expect(
     new api.CompanionClient(async () => new Response("invalid")).discover(
       endpoint,
     ),
-    /invalid JSON/,
-  );
-  await assert.rejects(
+  ).rejects.toThrow(/invalid JSON/);
+  await expect(
     new api.CompanionClient(async () => json([{ A: {} }])).read(
       endpoint,
       sheet(),
     ),
-    /Invalid value/,
-  );
+  ).rejects.toThrow(/Invalid value/);
   const timeout = new api.CompanionClient(
     (_url, options) =>
       new Promise((_resolve, reject) =>
@@ -154,20 +151,17 @@ test("HTTP client uses read-only requests, checks HTTP/JSON/row schemas, and bou
       ),
     5,
   );
-  await assert.rejects(timeout.read(endpoint, sheet()), /timed out/);
+  await expect(timeout.read(endpoint, sheet())).rejects.toThrow(/timed out/);
 });
 
 test("the default fetch transport retains the browser global receiver", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = function () {
-    assert.equal(this, globalThis);
+    expect(this).toBe(globalThis);
     return Promise.resolve(json(index(sheet())));
   };
   try {
-    assert.equal(
-      (await new api.CompanionClient().discover(endpoint)).length,
-      1,
-    );
+    expect((await new api.CompanionClient().discover(endpoint)).length).toBe(1);
   } finally {
     globalThis.fetch = original;
   }
@@ -175,21 +169,20 @@ test("the default fetch transport retains the browser global receiver", async ()
 
 test("discovery starts with every sheet disabled; only enabled sheets are fetched", async () => {
   const h = harness();
-  assert.equal(
-    (await h.service.handle({ type: "endpoint", endpoint })).ok,
+  expect((await h.service.handle({ type: "endpoint", endpoint })).ok).toBe(
     true,
   );
-  assert.equal(h.state().sheets.length, 2);
-  assert.deepEqual(h.config().enabledSheets, []);
-  assert.equal(h.calls.filter(([type]) => type === "read").length, 0);
+  expect(h.state().sheets.length).toBe(2);
+  expect(h.config().enabledSheets).toEqual([]);
+  expect(h.calls.filter(([type]) => type === "read").length).toBe(0);
   await h.service.handle({ type: "sheet", key: sheet().key, enabled: true });
-  assert.equal(h.matches().length, 1);
+  expect(h.matches().length).toBe(1);
   await h.service.handle({ type: "refresh" });
-  assert.ok(
+  expect(
     h.calls
       .filter(([type]) => type === "read")
       .every(([, , key]) => key === sheet().key),
-  );
+  ).toBeTruthy();
 });
 
 test("multiple match selections persist and disabling a sheet drops its cache and selections only", async () => {
@@ -198,21 +191,19 @@ test("multiple match selections persist and disabling a sheet drops its cache an
   for (const item of h.sources)
     await h.service.handle({ type: "sheet", key: item.key, enabled: true });
   for (const item of h.matches())
-    assert.equal(
+    expect(
       (await h.service.handle({ type: "match", key: item.key, selected: true }))
         .ok,
-      true,
-    );
-  assert.equal(h.config().selectedMatches.length, 2);
+    ).toBe(true);
+  expect(h.config().selectedMatches.length).toBe(2);
   await h.service.handle({ type: "sheet", key: sheet().key, enabled: false });
-  assert.equal(h.config().selectedMatches.length, 1);
-  assert.equal(h.state().caches[sheet().key], undefined);
-  assert.equal(h.matches()[0].sheet.workbookId, "second");
+  expect(h.config().selectedMatches.length).toBe(1);
+  expect(h.state().caches[sheet().key]).toBe(undefined);
+  expect(h.matches()[0].sheet.workbookId).toBe("second");
   h.calls.length = 0;
   await h.service.handle({ type: "refresh" });
-  assert.equal(h.calls.filter(([type]) => type === "read").length, 1);
-  assert.equal(
-    h.calls.find(([type]) => type === "read")[2],
+  expect(h.calls.filter(([type]) => type === "read").length).toBe(1);
+  expect(h.calls.find(([type]) => type === "read")[2]).toBe(
     sheet("second").key,
   );
 });
@@ -230,10 +221,10 @@ test("selected identity survives inserted rows and refreshed scores", async () =
   h.tick(60_000);
   await h.service.handle({ type: "refresh" });
   const updated = h.matches()[0];
-  assert.notEqual(updated.match.id, original.match.id);
-  assert.equal(updated.key, original.key);
-  assert.ok(h.config().selectedMatches.includes(updated.key));
-  assert.equal(updated.match.maps[0].scores[0].score.value, 12);
+  expect(updated.match.id).not.toBe(original.match.id);
+  expect(updated.key).toBe(original.key);
+  expect(h.config().selectedMatches.includes(updated.key)).toBeTruthy();
+  expect(updated.match.maps[0].scores[0].score.value).toBe(12);
 });
 
 test("duplicate semantic identities are visible but cannot silently become a selected row", async () => {
@@ -241,9 +232,9 @@ test("duplicate semantic identities are visible but cannot silently become a sel
   h.client.read = async () => rows([...fullMatch(), ...fullMatch()]);
   await h.service.handle({ type: "endpoint", endpoint });
   await h.service.handle({ type: "sheet", key: sheet().key, enabled: true });
-  assert.equal(h.matches().length, 2);
-  assert.ok(h.matches().every((match) => match.ambiguous));
-  assert.equal(
+  expect(h.matches().length).toBe(2);
+  expect(h.matches().every((match) => match.ambiguous)).toBeTruthy();
+  expect(
     (
       await h.service.handle({
         type: "match",
@@ -251,8 +242,7 @@ test("duplicate semantic identities are visible but cannot silently become a sel
         selected: true,
       })
     ).ok,
-    false,
-  );
+  ).toBe(false);
 });
 
 test("duplicate headings with distinct panel layouts stay selectable across inserted rows", async () => {
@@ -265,18 +255,17 @@ test("duplicate headings with distinct panel layouts stay selectable across inse
   await h.service.handle({ type: "endpoint", endpoint });
   await h.service.handle({ type: "sheet", key: sheet().key, enabled: true });
   const before = h.matches();
-  assert.equal(before.length, 2);
-  assert.ok(before.every((match) => !match.ambiguous));
-  assert.notEqual(before[0].key, before[1].key);
-  assert.match(before[0].label, /Sheet row/);
+  expect(before.length).toBe(2);
+  expect(before.every((match) => !match.ambiguous)).toBeTruthy();
+  expect(before[0].key).not.toBe(before[1].key);
+  expect(before[0].label).toMatch(/Sheet row/);
   await h.service.handle({ type: "match", key: before[1].key, selected: true });
   h.client.read = async () => rows([[], ...compact, [], ...expanded]);
   await h.service.handle({ type: "refresh" });
-  assert.deepEqual(
-    h.matches().map((match) => match.key),
+  expect(h.matches().map((match) => match.key)).toEqual(
     before.map((match) => match.key),
   );
-  assert.ok(h.config().selectedMatches.includes(h.matches()[1].key));
+  expect(h.config().selectedMatches.includes(h.matches()[1].key)).toBeTruthy();
 });
 
 test("failed sheet requests preserve last successful evidence and mark it stale independently", async () => {
@@ -292,17 +281,15 @@ test("failed sheet requests preserve last successful evidence and mark it stale 
   h.tick(60_000);
   await h.service.handle({ type: "refresh" });
   const cache = h.state().caches[sheet().key];
-  assert.deepEqual(cache.rows, before.rows);
-  assert.equal(cache.fetchedAt, before.fetchedAt);
-  assert.equal(cache.error, "Offline");
-  assert.equal(
+  expect(cache.rows).toEqual(before.rows);
+  expect(cache.fetchedAt).toBe(before.fetchedAt);
+  expect(cache.error).toBe("Offline");
+  expect(
     h.matches().find((match) => match.sheet.workbookId === "book").stale,
-    true,
-  );
-  assert.equal(
+  ).toBe(true);
+  expect(
     h.matches().find((match) => match.sheet.workbookId === "second").stale,
-    false,
-  );
+  ).toBe(false);
 });
 
 test("a disappeared sheet hides its matches without replacing a selection with another match", async () => {
@@ -316,9 +303,9 @@ test("a disappeared sheet hides its matches without replacing a selection with a
   });
   h.sources.shift();
   await h.service.handle({ type: "refresh" });
-  assert.equal(h.matches().length, 0);
-  assert.equal(h.config().selectedMatches.length, 1);
-  assert.equal(h.state().caches[sheet().key], undefined);
+  expect(h.matches().length).toBe(0);
+  expect(h.config().selectedMatches.length).toBe(1);
+  expect(h.state().caches[sheet().key]).toBe(undefined);
 });
 
 test("endpoint changes and disconnect clear data and selections from the previous connection", async () => {
@@ -334,12 +321,12 @@ test("endpoint changes and disconnect clear data and selections from the previou
     type: "endpoint",
     endpoint: "http://other.test:8000/instance/Sheets",
   });
-  assert.deepEqual(h.config().enabledSheets, []);
-  assert.deepEqual(h.config().selectedMatches, []);
-  assert.deepEqual(h.state().caches, {});
+  expect(h.config().enabledSheets).toEqual([]);
+  expect(h.config().selectedMatches).toEqual([]);
+  expect(h.state().caches).toEqual({});
   await h.service.handle({ type: "disconnect" });
-  assert.deepEqual(h.config(), api.emptyConfig());
-  assert.deepEqual(h.state(), api.emptyState());
+  expect(h.config()).toEqual(api.emptyConfig());
+  expect(h.state()).toEqual(api.emptyState());
 });
 
 test("concurrent refresh requests coalesce and a queued endpoint change cannot retain old data", async () => {
@@ -357,7 +344,7 @@ test("concurrent refresh requests coalesce and a queued endpoint change cannot r
   });
   const first = h.service.handle({ type: "refresh" });
   const second = h.service.handle({ type: "refresh" });
-  assert.equal(first, second);
+  expect(first).toBe(second);
   await started;
   const change = h.service.handle({
     type: "endpoint",
@@ -366,8 +353,8 @@ test("concurrent refresh requests coalesce and a queued endpoint change cannot r
   release();
   await first;
   await change;
-  assert.deepEqual(h.state().caches, {});
-  assert.equal(h.state().endpoint, "http://other.test/instance/Sheets");
+  expect(h.state().caches).toEqual({});
+  expect(h.state().endpoint).toBe("http://other.test/instance/Sheets");
 });
 
 test("revoked host access prevents network requests and reports a reconnect error", async () => {
@@ -380,10 +367,10 @@ test("revoked host access prevents network requests and reports a reconnect erro
   );
   h.calls.length = 0;
   const reply = await blocked.handle({ type: "refresh" });
-  assert.equal(reply.ok, false);
-  assert.match(reply.error, /removed/);
-  assert.equal(h.calls.length, 0);
-  assert.equal(h.state().refreshing, false);
+  expect(reply.ok).toBe(false);
+  expect(reply.error).toMatch(/removed/);
+  expect(h.calls.length).toBe(0);
+  expect(h.state().refreshing).toBe(false);
 });
 
 test("snapshots age into stale state and mismatched endpoint snapshots never leak into match choices", async () => {
@@ -391,7 +378,7 @@ test("snapshots age into stale state and mismatched endpoint snapshots never lea
   await h.service.handle({ type: "endpoint", endpoint });
   await h.service.handle({ type: "sheet", key: sheet().key, enabled: true });
   h.tick(api.STALE_AFTER_MS + 1);
-  assert.equal(h.matches()[0].stale, true);
+  expect(h.matches()[0].stale).toBe(true);
   h.state().endpoint = "http://different.test";
-  assert.deepEqual(h.matches(), []);
+  expect(h.matches()).toEqual([]);
 });

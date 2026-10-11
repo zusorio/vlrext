@@ -6,6 +6,7 @@ import type {
   ParsedMatch,
   ResolvedMapPanel,
 } from "@/utils/matchSheet";
+import PanelCard from "./PanelCard.vue";
 
 defineProps<{ match: ParsedMatch }>();
 
@@ -48,10 +49,7 @@ function startingSide(
 </script>
 
 <template>
-  <section
-    class="mt-2.5 rounded-lg border border-[#2b3445] bg-[#151e2b] p-2.5"
-    aria-label="Match sheet details"
-  >
+  <PanelCard class="mt-2.5" padding="compact" aria-label="Match sheet details">
     <h3 class="m-0 text-[13px] font-semibold">Match data</h3>
     <p
       v-if="match.stage || match.matchNumber !== null"
@@ -170,5 +168,5 @@ function startingSide(
         {{ diagnostic.message }}
       </li>
     </ul>
-  </section>
+  </PanelCard>
 </template>

@@ -111,14 +111,13 @@ invalid secondary sides, and corrected map panels warn without blocking a comple
 veto. The seed's Team A/B selection must still agree with the veto assignment.
 Score conflicts and unassigned panels remain reviewable without blocking an
 otherwise consistent veto. Duplicate map choices keep the existing warning behavior.
-`parseBarracksMapVeto` is an alias for `parseClipboardMapVeto`, which rejects
-multi-match pastes rather than selecting the first match.
+`parseClipboardMapVeto` rejects multi-match pastes rather than selecting the
+first match. `fillBarracksMapVeto` is the separate Barracks form adapter.
 
 ## Validation
 
-`pnpm test` runs anonymized layout fixtures using Node's test runner. The tests
-compile only the parser and form adapter into a disposable temporary directory
-with the existing TypeScript dependency. They do not fetch Google or Companion,
+`pnpm test` runs anonymized parser and Companion fixtures with Vitest. The tests
+use local mocked clients and storage; they do not fetch Google or Companion,
 require a browser, or store production sheet data in the repository.
 
 The initial live validation found 64 match blocks, 196 map panels, and 64 score

@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
-import { browser } from "wxt/browser";
-import { useCompanion } from "@/composables/useCompanion";
 import { toMapVeto } from "@/utils/matchSheet";
-import { fillBarracksMapVeto } from "@/utils/barracksMapVeto";
+import ActionButton from "./ActionButton.vue";
+import InlineNotice from "./InlineNotice.vue";
 import MatchSheetDetails from "./MatchSheetDetails.vue";
 
 const { config, state, loading, busy, error, relevant, command } =
@@ -14,7 +12,7 @@ const details = ref(false);
 const status = ref("");
 watch(relevant, (items) => {
   if (!items.some((item) => item.key === selected.value))
-    selected.value = items.length === 1 ? items[0].key : "";
+    selected.value = items.length === 1 ? (items[0]?.key ?? "") : "";
 });
 watch(selected, () => {
   status.value = "";
@@ -26,6 +24,8 @@ const veto = computed(() => (item.value ? toMapVeto(item.value.match) : null));
 const unavailable = computed(
   () => config.value.selectedMatches.length - relevant.value.length,
 );
+const fetchedTime = (value: number | null | undefined) =>
+  value ? new Date(value).toLocaleTimeString() : "Not fetched yet";
 async function fill() {
   const current = item.value;
   const parsed = veto.value;
@@ -44,153 +44,91 @@ async function fill() {
 </script>
 
 <template>
-  <section class="companion" aria-label="Companion matches">
-    <div class="row">
-      <strong>Companion matches</strong
-      ><button @click="browser.runtime.openOptionsPage()">Settings</button
-      ><button
+  <section class="border-t border-[#2b3445] p-3" aria-label="Companion matches">
+    <div class="flex flex-wrap items-center gap-2">
+      <strong class="mr-auto">Companion matches</strong>
+      <ActionButton size="compact" @click="browser.runtime.openOptionsPage()">
+        Settings
+      </ActionButton>
+      <ActionButton
         v-if="config.endpoint"
+        size="compact"
         :disabled="busy || state.refreshing || filling"
         @click="command({ type: 'refresh' })"
       >
         {{ state.refreshing ? "Refreshing…" : "Refresh" }}
-      </button>
+      </ActionButton>
     </div>
-    <p v-if="loading" class="muted">Loading Companion…</p>
-    <p v-else-if="!config.endpoint" class="muted">
+    <InlineNotice v-if="loading">Loading Companion…</InlineNotice>
+    <InlineNotice v-else-if="!config.endpoint">
       Connect Companion in Settings, enable sheets, and select relevant matches.
-    </p>
-    <p v-else-if="!relevant.length" class="muted">
+    </InlineNotice>
+    <InlineNotice v-else-if="!relevant.length">
       No relevant matches available. Select matches from enabled sheets in
       Settings.
-    </p>
-    <p v-if="error || state.error" role="alert" class="warning">
+    </InlineNotice>
+    <InlineNotice v-if="error || state.error" role="alert" tone="warning">
       {{ error || state.error }}
-    </p>
-    <p v-if="unavailable > 0" class="warning">
+    </InlineNotice>
+    <InlineNotice v-if="unavailable > 0" tone="warning">
       {{ unavailable }} selected
       {{ unavailable === 1 ? "match is" : "matches are" }} unavailable or
       ambiguous. Review Settings.
-    </p>
+    </InlineNotice>
     <template v-if="relevant.length">
-      <label for="companion-match">Match</label>
-      <div class="row">
-        <select id="companion-match" v-model="selected" :disabled="filling">
+      <label class="mb-1 mt-2 block" for="companion-match">Match</label>
+      <div class="flex flex-wrap items-center gap-2">
+        <select
+          id="companion-match"
+          v-model="selected"
+          :disabled="filling"
+          class="max-w-full min-w-[180px] flex-1 rounded-[7px] border border-[#465166] bg-[#151e2b] p-2 text-[#eef2f7] disabled:opacity-50"
+        >
           <option value="" disabled>Select a relevant match…</option>
           <option v-for="match in relevant" :key="match.key" :value="match.key">
             {{ match.label }} · {{ match.sheet.name }} ·
             {{ match.sheet.workbookTitle }}
-          </option></select
-        ><button
-          class="primary"
+          </option>
+        </select>
+        <ActionButton
+          variant="primary"
+          size="compact"
           :disabled="filling || !veto?.ok || item?.stale"
           @click="fill"
         >
           {{ filling ? "Filling…" : "Fill veto" }}
-        </button>
+        </ActionButton>
       </div>
       <template v-if="item">
-        <p class="muted">
+        <InlineNotice>
           {{ item.sheet.name }} · Last fetched
-          {{
-            new Date(
-              state.caches[item.sheet.key].fetchedAt!,
-            ).toLocaleTimeString()
-          }}
+          {{ fetchedTime(state.caches[item.sheet.key]?.fetchedAt) }}
           · Refreshes every minute
-        </p>
-        <p v-if="item.stale" class="warning">
+        </InlineNotice>
+        <InlineNotice v-if="item.stale" tone="warning">
           Companion data is stale. Refresh successfully before filling.
-        </p>
-        <p v-if="state.caches[item.sheet.key]?.error" class="warning">
-          {{ state.caches[item.sheet.key].error }}
-        </p>
-        <p v-if="veto?.ok">
+        </InlineNotice>
+        <InlineNotice v-if="state.caches[item.sheet.key]?.error" tone="warning">
+          {{ state.caches[item.sheet.key]?.error }}
+        </InlineNotice>
+        <p v-if="veto?.ok" class="my-2">
           {{ veto.value.format }} · {{ veto.value.team1 }} vs
           {{ veto.value.team2 }} ·
           {{ veto.value.maps.map((map) => map.map).join(" / ") }}
         </p>
-        <ul v-else-if="veto && !veto.ok" class="warning">
+        <ul
+          v-else-if="veto && !veto.ok"
+          class="my-2 list-disc pl-5 text-xs text-[#ffe09a]"
+        >
           <li v-for="message in veto.errors" :key="message">{{ message }}</li>
         </ul>
-        <label class="details-toggle"
-          ><input v-model="details" type="checkbox" /> Show match data and
-          corrections</label
-        >
+        <label class="my-2 flex items-center gap-1.5 text-xs text-[#b8c0cc]">
+          <input v-model="details" type="checkbox" class="accent-[#ff4655]" />
+          Show match data and corrections
+        </label>
         <MatchSheetDetails v-if="details" :match="item.match" />
       </template>
     </template>
-    <p v-if="status" role="status">{{ status }}</p>
+    <InlineNotice v-if="status" role="status">{{ status }}</InlineNotice>
   </section>
 </template>
-
-<style scoped>
-.companion {
-  border-top: 1px solid #2b3445;
-  padding: 12px;
-}
-.row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.row strong {
-  margin-right: auto;
-}
-button {
-  background: #273244;
-  color: #e5eaf0;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: 7px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-button:hover {
-  background: #344258;
-}
-button.primary {
-  background: #ff4655;
-  font-weight: 650;
-}
-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-select {
-  flex: 1;
-  min-width: 180px;
-  max-width: 100%;
-  background: #151e2b;
-  color: #eef2f7;
-  padding: 8px;
-  border: 1px solid #465166;
-  border-radius: 7px;
-}
-p {
-  margin: 7px 0 0;
-}
-.muted {
-  color: #aeb8c6;
-  font-size: 12px;
-}
-.warning {
-  color: #ffe09a;
-  font-size: 12px;
-}
-label {
-  display: block;
-  margin: 8px 0 4px;
-}
-.details-toggle {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  color: #b8c0cc;
-  font-size: 12px;
-}
-input {
-  accent-color: #ff4655;
-}
-</style>

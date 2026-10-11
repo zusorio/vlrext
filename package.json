@@ -5,7 +5,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.mjs",
+    "test": "vitest run",
     "dev": "wxt",
     "dev:firefox": "wxt -b firefox",
     "build": "wxt build",
@@ -22,7 +22,7 @@
     "pinia-plugin-persistedstate": "^4.3.0",
     "reka-ui": "^2.3.0",
     "tailwindcss": "^4.1.8",
-    "vue": "^3.5.13"
+    "vue": "^3.5.16"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.8",
@@ -30,6 +30,8 @@
     "@wxt-dev/module-vue": "^1.0.2",
     "prettier": "^3.5.3",
     "typescript": "5.6.3",
+    "vite": "^6.4.4",
+    "vitest": "^5.0.3",
     "vue-tsc": "^2.2.10",
     "wxt": "^0.20.6"
   },

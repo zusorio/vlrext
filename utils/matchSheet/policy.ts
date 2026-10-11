@@ -1,12 +1,12 @@
-import { diagnose } from "./blocks.js";
-import { nameKey } from "./grid.js";
+import { diagnose } from "./blocks";
+import { nameKey } from "./grid";
 import type {
   Diagnostic,
   Field,
   MatchBlocks,
   Observation,
   ResolvedMapPanel,
-} from "./types.js";
+} from "./types";
 
 export function reconcile<T>(observations: Observation<T>[]): Field<T> {
   const values = observations.filter(
@@ -19,7 +19,7 @@ export function reconcile<T>(observations: Observation<T>[]): Field<T> {
     unique.size > 1 ? "conflict" : unique.size ? "resolved" : "missing";
   return {
     status,
-    value: status === "resolved" ? values[0].value : null,
+    value: status === "resolved" ? (values[0]?.value ?? null) : null,
     observations,
   };
 }
@@ -99,8 +99,11 @@ export function bindMapPanels(
     let number = block.number;
     let assignment: ResolvedMapPanel["assignment"] = "label";
     if (candidates.length === 1) {
-      number = candidates[0];
-      assignment = "veto-map-name";
+      const candidate = candidates[0];
+      if (candidate !== undefined) {
+        number = candidate;
+        assignment = "veto-map-name";
+      }
     } else if (!block.map.value && templateTypo) {
       number = index + 1;
       assignment = "panel-order";

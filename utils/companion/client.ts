@@ -1,5 +1,5 @@
-import { gridFromCompanion } from "../matchSheet/grid.js";
-import type { CompanionSheet, SheetCache } from "./types.js";
+import { gridFromCompanion } from "../matchSheet/grid";
+import type { CompanionSheet, SheetCache } from "./types";
 
 /** Accept the instance base or a copied discovery URL. */
 export function normalizeEndpoint(input: string): string {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Game } from "@/entrypoints/content";
+import type { Game } from "@/entrypoints/content";
 import { Toggle, ToggleGroupItem, ToggleGroupRoot } from "reka-ui";
 import { usePreferencesStore } from "@/stores/preferences";
 import { storeToRefs } from "pinia";

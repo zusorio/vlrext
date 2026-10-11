@@ -1,5 +1,5 @@
-import { CompanionClient, normalizeEndpoint } from "./client.js";
-import { availableMatches } from "./matches.js";
+import { CompanionClient, normalizeEndpoint } from "./client";
+import { availableMatches } from "./matches";
 import {
   CONFIG_KEY,
   STATE_KEY,
@@ -9,7 +9,7 @@ import {
   type CompanionConfig,
   type CompanionReply,
   type CompanionState,
-} from "./types.js";
+} from "./types";
 
 export interface CompanionStorage {
   get(keys: string[]): Promise<Record<string, unknown>>;

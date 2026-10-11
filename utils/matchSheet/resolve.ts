@@ -1,7 +1,7 @@
-import { diagnose } from "./blocks.js";
-import { nameKey, normalize } from "./grid.js";
-import { bindMapPanels, preferVeto, reconcile } from "./policy.js";
-export { reconcile } from "./policy.js";
+import { diagnose } from "./blocks";
+import { nameKey, normalize } from "./grid";
+import { bindMapPanels, preferVeto, reconcile } from "./policy";
+export { reconcile } from "./policy";
 import type {
   Diagnostic,
   Field,
@@ -15,7 +15,7 @@ import type {
   TeamPair,
   VetoAction,
   VetoBlock,
-} from "./types.js";
+} from "./types";
 
 function diagnoseField<T>(
   field: Field<T>,
@@ -125,7 +125,8 @@ export function resolveMatch(
   const formats = new Set(
     blocks.vetoes.map(vetoFormat).filter((format) => format !== null),
   );
-  const format = formats.size === 1 ? [...formats][0] : null;
+  const format =
+    formats.size === 1 ? (formats.values().next().value ?? null) : null;
   const canonicalTeams =
     knownPair(blocks.vetoes[0]?.teams ?? null) ??
     knownPair(blocks.identity.matchup) ??
@@ -315,7 +316,9 @@ export function resolveMatch(
               team.side.value === "DEF"
                 ? team.team.value
                 : team.side.value === "ATK"
-                  ? teams[1 - index]
+                  ? index === 0
+                    ? teams[1]
+                    : teams[0]
                   : null;
             defenses.push({ ...team.side, value });
           });
@@ -348,7 +351,10 @@ export function resolveMatch(
 
   const scoreEvidence = new Map<number, Map<string, Observation<number>[]>>();
   const seriesEvidence = new Map<string, Observation<number>[]>();
-  const mappedTeams = (pair: TeamPair | null, hasScores: boolean) => {
+  const mappedTeams = (
+    pair: TeamPair | null,
+    hasScores: boolean,
+  ): [string, string] | null => {
     const teams = knownPair(pair);
     if (
       !teams ||
@@ -369,21 +375,19 @@ export function resolveMatch(
         );
       return null;
     }
-    return teams.map(canonical);
+    return [canonical(teams[0]), canonical(teams[1])];
   };
   const addScores = (
     number: number,
-    teams: string[],
+    teams: [string, string],
     observations: [Observation<number>, Observation<number>],
   ) => {
     const evidence =
       scoreEvidence.get(number) ?? new Map<string, Observation<number>[]>();
-    observations.forEach((observation, index) =>
-      evidence.set(teams[index], [
-        ...(evidence.get(teams[index]) ?? []),
-        observation,
-      ]),
-    );
+    observations.forEach((observation, index) => {
+      const team = index === 0 ? teams[0] : teams[1];
+      evidence.set(team, [...(evidence.get(team) ?? []), observation]);
+    });
     scoreEvidence.set(number, evidence);
   };
   for (const panel of mapPanels) {
@@ -455,6 +459,7 @@ export function toMapVeto(match: ParsedMatch): MapVetoResult {
   if (match.blocks.vetoes.length !== 1)
     return { ok: false, errors: ["Copy exactly one map-veto block."] };
   const veto = match.blocks.vetoes[0];
+  if (!veto) return { ok: false, errors: ["Copy exactly one map-veto block."] };
   errors.push(
     ...match.diagnostics
       .filter((diagnostic) =>

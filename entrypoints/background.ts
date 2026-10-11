@@ -1,17 +1,16 @@
-import { browser, type Browser } from "wxt/browser";
 import { startCompanionBackground } from "@/utils/companion/background";
-import {
-  alphabetizeBarracksResponse,
-  isBarracksAlphabetizedList,
-} from "@/utils/barracksAlphabetizer";
 export default defineBackground(() => {
   startCompanionBackground();
   if (import.meta.env.BROWSER !== "firefox") return;
 
   const webRequest = browser.webRequest;
-  if (!webRequest || typeof webRequest.filterResponseData !== "function") {
-    return;
-  }
+  const filterResponseData =
+    "filterResponseData" in webRequest &&
+    typeof webRequest.filterResponseData === "function"
+      ? (requestId: string): browser.webRequest.StreamFilter =>
+          webRequest.filterResponseData(requestId)
+      : undefined;
+  if (!filterResponseData) return;
   const targetUrls = [
     "https://*.barracks.gg/v4/Val/resources/GetAgentsList*",
     "https://*.barracks.gg/v4/Val/resources/GetValorantMapsList*",
@@ -26,9 +25,9 @@ export default defineBackground(() => {
     (details) => {
       if (!isBarracksAlphabetizedList(details.url)) return;
 
-      let filter: ReturnType<typeof Browser.webRequest.filterResponseData>;
+      let filter: browser.webRequest.StreamFilter;
       try {
-        filter = webRequest.filterResponseData(details.requestId);
+        filter = filterResponseData(details.requestId);
       } catch {
         return;
       }

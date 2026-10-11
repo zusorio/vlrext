@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
-import { browser } from "wxt/browser";
-import { useCompanion } from "@/composables/useCompanion";
 import {
   endpointPermission,
   normalizeEndpoint,
 } from "@/utils/companion/client";
 import { DEFAULT_ENDPOINT } from "@/utils/companion/types";
 import { toMapVeto } from "@/utils/matchSheet";
+import ActionButton from "./ActionButton.vue";
+import InlineNotice from "./InlineNotice.vue";
 import MatchSheetDetails from "./MatchSheetDetails.vue";
+import PanelCard from "./PanelCard.vue";
 
 const { config, state, loading, busy, error, matches, command } =
   useCompanion();
@@ -78,17 +78,29 @@ function unavailableLabel(key: string) {
 </script>
 
 <template>
-  <main class="settings">
-    <header>
-      <span class="brand">VLREXT</span>
-      <h1>Companion</h1>
-      <p>Choose the sheets and matches available to the extension.</p>
+  <main
+    class="mx-auto max-w-[1040px] px-6 py-9 text-sm leading-6 max-[650px]:px-3 max-[650px]:py-[18px]"
+  >
+    <header class="mb-6">
+      <span class="font-extrabold tracking-[0.08em] text-[#ff4655]"
+        >VLREXT</span
+      >
+      <h1 class="my-1.5 text-[30px] leading-tight">Companion</h1>
+      <p class="my-2">
+        Choose the sheets and matches available to the extension.
+      </p>
     </header>
-    <section class="card" aria-label="Companion connection">
-      <h2>API endpoint</h2>
+
+    <PanelCard
+      class="my-4 max-[650px]:p-[14px]"
+      aria-label="Companion connection"
+    >
+      <h2 class="mb-3 text-lg">API endpoint</h2>
       <form @submit.prevent="connect">
-        <label for="endpoint">Google Sheets instance URL</label>
-        <div class="row">
+        <label class="my-1.5 block" for="endpoint"
+          >Google Sheets instance URL</label
+        >
+        <div class="flex flex-wrap items-center gap-2.5">
           <input
             id="endpoint"
             v-model="endpoint"
@@ -96,50 +108,69 @@ function unavailableLabel(key: string) {
             required
             :placeholder="DEFAULT_ENDPOINT"
             :disabled="locked"
-          /><button class="primary" type="submit" :disabled="locked">
+            class="w-full min-w-[180px] flex-1 rounded-md border border-[#465166] bg-[#101722] p-2.5 text-[#eef2f7] disabled:opacity-50"
+          />
+          <ActionButton variant="primary" type="submit" :disabled="locked">
             {{ connecting ? "Connecting…" : "Connect" }}
-          </button>
+          </ActionButton>
         </div>
       </form>
-      <p class="muted">
+      <InlineNotice>
         Use the instance URL or paste its /spreadsheets link. Enabled sheets
         refresh every minute while the browser is running.
-      </p>
-      <p v-if="config.endpoint" class="muted">
+      </InlineNotice>
+      <InlineNotice v-if="config.endpoint">
         Connected address: {{ config.endpoint }}
-      </p>
-      <div v-if="config.endpoint" class="row">
-        <button :disabled="locked" @click="command({ type: 'refresh' })">
-          {{ state.refreshing ? "Refreshing…" : "Refresh now" }}</button
-        ><button :disabled="locked" @click="command({ type: 'disconnect' })">
-          Disconnect</button
-        ><span class="muted"
-          >Sheet list checked: {{ time(state.discoveredAt) }}</span
+      </InlineNotice>
+      <div v-if="config.endpoint" class="flex flex-wrap items-center gap-2.5">
+        <ActionButton :disabled="locked" @click="command({ type: 'refresh' })">
+          {{ state.refreshing ? "Refreshing…" : "Refresh now" }}
+        </ActionButton>
+        <ActionButton
+          :disabled="locked"
+          @click="command({ type: 'disconnect' })"
         >
+          Disconnect
+        </ActionButton>
+        <span class="text-xs text-[#aeb8c6]">
+          Sheet list checked: {{ time(state.discoveredAt) }}
+        </span>
       </div>
-      <p v-if="error || state.error" role="alert" class="error">
+      <InlineNotice v-if="error || state.error" role="alert" tone="error">
         {{ error || state.error }}
-      </p>
-      <p v-if="loading" class="muted">Loading settings…</p>
-    </section>
-    <section v-if="config.endpoint" class="card" aria-label="Companion sheets">
-      <h2>Sheets</h2>
-      <p class="muted">
+      </InlineNotice>
+      <InlineNotice v-if="loading">Loading settings…</InlineNotice>
+    </PanelCard>
+
+    <PanelCard
+      v-if="config.endpoint"
+      class="my-4 max-[650px]:p-[14px]"
+      aria-label="Companion sheets"
+    >
+      <h2 class="mb-3 text-lg">Sheets</h2>
+      <InlineNotice>
         Enable the tabs you want to use. Disabling a sheet also removes its
         relevant-match selections.
-      </p>
-      <p v-if="!state.sheets.length" class="muted">
+      </InlineNotice>
+      <InlineNotice v-if="!state.sheets.length">
         {{
           state.refreshing
             ? "Discovering sheets…"
             : "No sheets found. Check the endpoint and refresh."
         }}
-      </p>
-      <ul class="sheet-list">
-        <li v-for="sheet in state.sheets" :key="sheet.key">
-          <label class="sheet"
-            ><input
+      </InlineNotice>
+      <ul class="m-0 mt-3 list-none p-0">
+        <li
+          v-for="sheet in state.sheets"
+          :key="sheet.key"
+          class="border-t border-[#2b3445] py-2.5"
+        >
+          <label
+            class="flex min-w-0 cursor-pointer items-center gap-3 max-[650px]:flex-wrap"
+          >
+            <input
               type="checkbox"
+              class="h-[17px] w-[17px] shrink-0 accent-[#ff4655]"
               :checked="config.enabledSheets.includes(sheet.key)"
               :disabled="locked"
               @change="
@@ -149,43 +180,57 @@ function unavailableLabel(key: string) {
                   enabled: ($event.target as HTMLInputElement).checked,
                 })
               "
-            /><span
-              ><strong>{{ sheet.name }}</strong
-              ><small>{{ sheet.workbookTitle }}</small></span
-            ><span class="muted sheet-status">{{
-              config.enabledSheets.includes(sheet.key)
-                ? `${matches.filter((item) => item.sheet.key === sheet.key).length} matches · ${time(state.caches[sheet.key]?.fetchedAt)}`
-                : "Disabled"
-            }}</span></label
-          >
-          <p v-if="state.caches[sheet.key]?.error" class="error">
-            {{ state.caches[sheet.key].error }} Last successful data is
+            />
+            <span class="min-w-0">
+              <strong>{{ sheet.name }}</strong>
+              <small class="mt-0.5 block text-[#aeb8c6]">{{
+                sheet.workbookTitle
+              }}</small>
+            </span>
+            <span
+              class="ml-auto whitespace-nowrap text-xs text-[#aeb8c6] max-[650px]:ml-[29px] max-[650px]:w-full"
+            >
+              {{
+                config.enabledSheets.includes(sheet.key)
+                  ? `${matches.filter((item) => item.sheet.key === sheet.key).length} matches · ${time(state.caches[sheet.key]?.fetchedAt)}`
+                  : "Disabled"
+              }}
+            </span>
+          </label>
+          <InlineNotice v-if="state.caches[sheet.key]?.error" tone="error">
+            {{ state.caches[sheet.key]?.error }} Last successful data is
             retained.
-          </p>
+          </InlineNotice>
         </li>
       </ul>
-    </section>
-    <section
+    </PanelCard>
+
+    <PanelCard
       v-if="config.enabledSheets.length"
-      class="card"
+      class="my-4 max-[650px]:p-[14px]"
       aria-label="Relevant matches"
     >
-      <h2>
+      <h2 class="mb-3 text-lg">
         Relevant matches
-        <span class="count">{{ config.selectedMatches.length }} selected</span>
+        <span class="ml-2 text-[13px] font-normal text-[#aeb8c6]"
+          >{{ config.selectedMatches.length }} selected</span
+        >
       </h2>
-      <p class="muted">
+      <InlineNotice>
         Select the matches you want in Barracks. New sheet data updates their
         previews; filling a form stays a manual action.
-      </p>
-      <label for="search">Search teams, stages, or sheets</label
-      ><input
+      </InlineNotice>
+      <label class="my-1.5 block" for="search"
+        >Search teams, stages, or sheets</label
+      >
+      <input
         id="search"
         v-model="search"
         type="search"
         placeholder="Search matches…"
+        class="w-full min-w-[180px] rounded-md border border-[#465166] bg-[#101722] p-2.5 text-[#eef2f7]"
       />
-      <p v-if="!filteredMatches.length" class="muted">
+      <InlineNotice v-if="!filteredMatches.length">
         {{
           state.refreshing
             ? "Fetching enabled sheets…"
@@ -193,15 +238,17 @@ function unavailableLabel(key: string) {
               ? "No matches match your search."
               : "No match blocks found in the enabled sheets."
         }}
-      </p>
-      <ul class="match-list">
+      </InlineNotice>
+      <ul class="m-0 mt-3 max-h-[600px] list-none overflow-auto p-0">
         <li
           v-for="item in filteredMatches"
           :key="`${item.key}:${item.match.id}`"
+          class="flex items-center gap-3 border-t border-[#2b3445] py-2.5"
         >
-          <label class="match"
-            ><input
+          <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+            <input
               type="checkbox"
+              class="h-[17px] w-[17px] shrink-0 accent-[#ff4655]"
               :checked="
                 !item.ambiguous && config.selectedMatches.includes(item.key)
               "
@@ -213,18 +260,21 @@ function unavailableLabel(key: string) {
                   selected: ($event.target as HTMLInputElement).checked,
                 })
               "
-            /><span
-              ><strong>{{ item.label }}</strong
-              ><small
-                >{{ item.sheet.name }} · {{ item.sheet.workbookTitle }} ·
-                {{ ready(item.match) ? "Veto ready" : "Incomplete veto"
-                }}<span v-if="item.stale"> · Stale data</span
-                ><span v-if="item.ambiguous">
+            />
+            <span class="min-w-0">
+              <strong>{{ item.label }}</strong>
+              <small class="mt-0.5 block text-[#aeb8c6]">
+                {{ item.sheet.name }} · {{ item.sheet.workbookTitle }} ·
+                {{ ready(item.match) ? "Veto ready" : "Incomplete veto" }}
+                <span v-if="item.stale"> · Stale data</span>
+                <span v-if="item.ambiguous">
                   · Duplicate identity: selection unavailable</span
-                ></small
-              ></span
-            ></label
-          ><button
+                >
+              </small>
+            </span>
+          </label>
+          <ActionButton
+            size="compact"
             @click="
               preview =
                 preview === `${item.key}:${item.match.id}`
@@ -235,178 +285,33 @@ function unavailableLabel(key: string) {
             {{
               preview === `${item.key}:${item.match.id}` ? "Hide" : "Preview"
             }}
-          </button>
+          </ActionButton>
         </li>
       </ul>
-      <div v-if="missingSelections.length" class="unavailable">
-        <p>
+      <div
+        v-if="missingSelections.length"
+        class="mt-3 rounded-lg bg-[#392d13] p-3 text-[#ffe09a]"
+      >
+        <p class="my-2">
           These selected matches are currently unavailable or ambiguous. They
           stay selected until they return or you remove them.
         </p>
-        <div v-for="key in missingSelections" :key="key" class="row">
-          <span>{{ unavailableLabel(key) }}</span
-          ><button
+        <div
+          v-for="key in missingSelections"
+          :key="key"
+          class="flex flex-wrap items-center gap-2.5"
+        >
+          <span>{{ unavailableLabel(key) }}</span>
+          <ActionButton
+            size="compact"
             :disabled="locked"
             @click="command({ type: 'match', key, selected: false })"
           >
             Remove
-          </button>
+          </ActionButton>
         </div>
       </div>
       <MatchSheetDetails v-if="previewMatch" :match="previewMatch.match" />
-    </section>
+    </PanelCard>
   </main>
 </template>
-
-<style scoped>
-.settings {
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: 36px 24px;
-  font-size: 14px;
-  line-height: 1.5;
-}
-.brand {
-  color: #ff4655;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
-h1 {
-  font-size: 30px;
-  margin: 6px 0;
-}
-h2 {
-  font-size: 18px;
-  margin: 0 0 12px;
-}
-header {
-  margin-bottom: 24px;
-}
-p {
-  margin: 8px 0;
-}
-.card {
-  background: #151e2b;
-  border: 1px solid #2b3445;
-  border-radius: 12px;
-  padding: 20px;
-  margin: 16px 0;
-}
-.row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-label {
-  display: block;
-  margin: 6px 0;
-}
-input[type="url"],
-input[type="search"] {
-  background: #101722;
-  color: #eef2f7;
-  border: 1px solid #465166;
-  border-radius: 6px;
-  padding: 10px;
-  flex: 1;
-  min-width: 180px;
-  width: 100%;
-}
-button {
-  border: 0;
-  border-radius: 6px;
-  padding: 9px 14px;
-  background: #273244;
-  color: #eef2f7;
-  cursor: pointer;
-  white-space: nowrap;
-}
-button:hover {
-  background: #344258;
-}
-button.primary {
-  background: #ff4655;
-  font-weight: 600;
-}
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-input[type="checkbox"] {
-  width: 17px;
-  height: 17px;
-  accent-color: #ff4655;
-  flex-shrink: 0;
-}
-.muted,
-small {
-  color: #aeb8c6;
-}
-small {
-  display: block;
-  margin-top: 2px;
-}
-.error {
-  color: #ffb5bc;
-}
-.count {
-  font-size: 13px;
-  color: #aeb8c6;
-  font-weight: 400;
-  margin-left: 8px;
-}
-ul {
-  list-style: none;
-  padding: 0;
-  margin: 12px 0 0;
-}
-li {
-  border-top: 1px solid #2b3445;
-  padding: 10px 0;
-}
-.sheet,
-.match {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  cursor: pointer;
-  flex: 1;
-  min-width: 0;
-}
-.sheet-status {
-  margin-left: auto;
-  white-space: nowrap;
-  font-size: 12px;
-}
-.match-list {
-  max-height: 600px;
-  overflow: auto;
-}
-.match-list li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.unavailable {
-  margin-top: 16px;
-  color: #ffe09a;
-}
-.unavailable .row {
-  margin-top: 8px;
-}
-@media (max-width: 650px) {
-  .settings {
-    padding: 18px 12px;
-  }
-  .card {
-    padding: 14px;
-  }
-  .sheet {
-    flex-wrap: wrap;
-  }
-  .sheet-status {
-    margin-left: 29px;
-  }
-}
-</style>

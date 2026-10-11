@@ -1,4 +1,4 @@
-import type { ParsedMatch } from "../matchSheet/types.js";
+import type { ParsedMatch } from "../matchSheet/types";
 
 export const CONFIG_KEY = "companionConfig";
 export const STATE_KEY = "companionState";

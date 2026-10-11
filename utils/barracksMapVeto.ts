@@ -1,17 +1,5 @@
-import { parseClipboardMapVeto } from "./matchSheet/index.js";
-import { normalize, nameKey as optionKey } from "./matchSheet/grid.js";
-import type {
-  MatchFormat,
-  MapVeto,
-  MapVetoResult,
-} from "./matchSheet/types.js";
-
-export type BarracksMatchFormat = MatchFormat;
-export type BarracksMapVeto = MapVeto;
-export type BarracksMapEntry = MapVeto["maps"][number];
-export type MapVetoParseResult = MapVetoResult;
-
-export const parseBarracksMapVeto = parseClipboardMapVeto;
+import { normalize, nameKey as optionKey } from "./matchSheet/grid";
+import type { MapVeto } from "./matchSheet/types";
 
 function panelOptions(select: HTMLElement) {
   const selectId = select.id;
@@ -117,8 +105,10 @@ async function chooseOption(select: HTMLElement, value: string) {
         : `Barracks has no option matching “${value}”.`,
     );
   }
+  const option = exact[0];
+  if (!option) throw new Error(`Barracks has no option matching “${value}”.`);
   const optionContent =
-    exact[0].querySelector<HTMLElement>(".mat-option-text") ?? exact[0];
+    option.querySelector<HTMLElement>(".mat-option-text") ?? option;
   optionContent.click();
   await new Promise((resolve) => window.setTimeout(resolve, 100));
 }
@@ -133,7 +123,17 @@ function requireSelect(
   return select;
 }
 
-export async function fillBarracksMapVeto(veto: BarracksMapVeto) {
+function requiredBan(
+  label: string,
+  bans: string[],
+  index: number,
+): [string, string] {
+  const value = bans[index];
+  if (!value) throw new Error(`The copied veto is missing ${label}.`);
+  return [`${label}:`, value];
+}
+
+export async function fillBarracksMapVeto(veto: MapVeto) {
   const root = document.querySelector("app-val-map-select-multi-v2");
   if (!root) {
     throw new Error("Open the Barracks “Map Select Multiple” editor first.");
@@ -201,19 +201,19 @@ export async function fillBarracksMapVeto(veto: BarracksMapVeto) {
     const banTargets: Array<[string, string]> =
       veto.format === "BO3"
         ? [
-            ["Team 1 Ban 1:", veto.team1Bans[0]],
-            ["Team 1 Ban 2:", veto.team1Bans[1]],
-            ["Team 2 Ban 1:", veto.team2Bans[0]],
-            ["Team 2 Ban 2:", veto.team2Bans[1]],
+            requiredBan("Team 1 Ban 1", veto.team1Bans, 0),
+            requiredBan("Team 1 Ban 2", veto.team1Bans, 1),
+            requiredBan("Team 2 Ban 1", veto.team2Bans, 0),
+            requiredBan("Team 2 Ban 2", veto.team2Bans, 1),
           ]
         : veto.format === "BO5"
           ? [
-              ["Team 1 Ban 1:", veto.team1Bans[0]],
-              ["Team 2 Ban 1:", veto.team2Bans[0]],
+              requiredBan("Team 1 Ban 1", veto.team1Bans, 0),
+              requiredBan("Team 2 Ban 1", veto.team2Bans, 0),
             ]
           : [
-              ["Team 1 Ban 1:", veto.team1Bans[0]],
-              ["Team 1 Ban 2:", veto.team1Bans[1]],
+              requiredBan("Team 1 Ban 1", veto.team1Bans, 0),
+              requiredBan("Team 1 Ban 2", veto.team1Bans, 1),
             ];
 
     const expectedLabels = [
@@ -241,8 +241,7 @@ export async function fillBarracksMapVeto(veto: BarracksMapVeto) {
     for (const [label, value] of banTargets) {
       await chooseOption(requireSelect(root, label), value);
     }
-    for (let index = 0; index < veto.maps.length; index += 1) {
-      const map = veto.maps[index];
+    for (const [index, map] of veto.maps.entries()) {
       await chooseOption(requireSelect(root, `Map ${index + 1}:`), map.map);
       await chooseOption(
         requireSelect(root, "Selected By:", index),

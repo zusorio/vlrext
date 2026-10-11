@@ -62,26 +62,26 @@ function extractOverviewPlayerStats(row: Element): PlayerStats | null {
     return null;
   }
 
-  const [bothRoundStats, attackingRoundStats, defendingRoundStats] = SIDES.map(
-    (side) =>
-      ({
-        rating20: parseStat(getStat("rating2", side), parseFloat),
-        averageCombatScore: parseStat(getStat("acs", side), parseInt),
-        kills: parseStat(getStat("kills", side), parseInt),
-        deaths: parseStat(getStat("deaths", side), parseInt),
-        assists: parseStat(getStat("assists", side), parseInt),
-        killsDeathsDifferential: parseStat(getStat("kd-diff", side), parseInt),
-        killAssistTradeSurvivePercentage: parseStat(
-          getStat("kast", side),
-          parseInt,
-        ),
-        averageDamagePerRound: parseStat(getStat("adr", side), parseInt),
-        headshotPercentage: parseStat(getStat("hsp", side), parseInt),
-        firstKills: parseStat(getStat("fb", side), parseInt),
-        firstDeaths: parseStat(getStat("fd", side), parseInt),
-        firstKillDifferential: parseStat(getStat("fk-diff", side), parseInt),
-      }) satisfies RoundStats,
-  );
+  const extractRoundStats = (side: string): RoundStats => ({
+    rating20: parseStat(getStat("rating2", side), parseFloat),
+    averageCombatScore: parseStat(getStat("acs", side), parseInt),
+    kills: parseStat(getStat("kills", side), parseInt),
+    deaths: parseStat(getStat("deaths", side), parseInt),
+    assists: parseStat(getStat("assists", side), parseInt),
+    killsDeathsDifferential: parseStat(getStat("kd-diff", side), parseInt),
+    killAssistTradeSurvivePercentage: parseStat(
+      getStat("kast", side),
+      parseInt,
+    ),
+    averageDamagePerRound: parseStat(getStat("adr", side), parseInt),
+    headshotPercentage: parseStat(getStat("hsp", side), parseInt),
+    firstKills: parseStat(getStat("fb", side), parseInt),
+    firstDeaths: parseStat(getStat("fd", side), parseInt),
+    firstKillDifferential: parseStat(getStat("fk-diff", side), parseInt),
+  });
+  const bothRoundStats = extractRoundStats(SIDES[0]);
+  const attackingRoundStats = extractRoundStats(SIDES[1]);
+  const defendingRoundStats = extractRoundStats(SIDES[2]);
 
   return {
     playerName,
@@ -103,61 +103,73 @@ function extractLegacyPlayerStats(row: Element): PlayerStats | null {
     console.warn("Not enough cells in row to extract player stats");
     return null;
   }
-  const [
-    playerNameCell,
-    agentCell,
-    rating20Cell,
-    acsCell,
-    killsCell,
-    deathsCell,
-    assistsCell,
-    kddCell,
-    kastCell,
-    adrCell,
-    hsCell,
-    firstKillsCell,
-    firstDeathsCell,
-    firstKillDifferentialCell,
-  ] = cells;
+  const cellAt = (index: number) => cells.item(index);
+  const playerNameCell = cellAt(0);
+  const agentCell = cellAt(1);
+  const rating20Cell = cellAt(2);
+  const acsCell = cellAt(3);
+  const killsCell = cellAt(4);
+  const deathsCell = cellAt(5);
+  const assistsCell = cellAt(6);
+  const kddCell = cellAt(7);
+  const kastCell = cellAt(8);
+  const adrCell = cellAt(9);
+  const hsCell = cellAt(10);
+  const firstKillsCell = cellAt(11);
+  const firstDeathsCell = cellAt(12);
+  const firstKillDifferentialCell = cellAt(13);
+  if (
+    !playerNameCell ||
+    !agentCell ||
+    !rating20Cell ||
+    !acsCell ||
+    !killsCell ||
+    !deathsCell ||
+    !assistsCell ||
+    !kddCell ||
+    !kastCell ||
+    !adrCell ||
+    !hsCell ||
+    !firstKillsCell ||
+    !firstDeathsCell ||
+    !firstKillDifferentialCell
+  )
+    return null;
 
   // Each round cell has a span, with three spans inside
   // Each span has .mod-both .mod-t or .mod-ct class depending on round
 
-  const [bothRoundStats, attackingRoundStats, defendingRoundStats] = SIDES.map(
-    (className) =>
-      ({
-        rating20: parseFloat(
-          rating20Cell.querySelector(className)?.textContent!,
-        ),
-        averageCombatScore: parseInt(
-          acsCell.querySelector(className)?.textContent!,
-        ),
-        kills: parseInt(killsCell.querySelector(className)?.textContent!),
-        deaths: parseInt(deathsCell.querySelector(className)?.textContent!),
-        assists: parseInt(assistsCell.querySelector(className)?.textContent!),
-        killsDeathsDifferential: parseInt(
-          kddCell.querySelector(className)?.textContent!,
-        ),
-        killAssistTradeSurvivePercentage: parseInt(
-          kastCell.querySelector(className)?.textContent!.replaceAll("%", "")!,
-        ),
-        averageDamagePerRound: parseInt(
-          adrCell.querySelector(className)?.textContent!,
-        ),
-        headshotPercentage: parseInt(
-          hsCell.querySelector(className)?.textContent!.replaceAll("%", "")!,
-        ),
-        firstKills: parseInt(
-          firstKillsCell.querySelector(className)?.textContent!,
-        ),
-        firstDeaths: parseInt(
-          firstDeathsCell.querySelector(className)?.textContent!,
-        ),
-        firstKillDifferential: parseInt(
-          firstKillDifferentialCell.querySelector(className)?.textContent!,
-        ),
-      }) satisfies RoundStats,
-  );
+  const extractRoundStats = (className: string): RoundStats => ({
+    rating20: parseFloat(rating20Cell.querySelector(className)?.textContent!),
+    averageCombatScore: parseInt(
+      acsCell.querySelector(className)?.textContent!,
+    ),
+    kills: parseInt(killsCell.querySelector(className)?.textContent!),
+    deaths: parseInt(deathsCell.querySelector(className)?.textContent!),
+    assists: parseInt(assistsCell.querySelector(className)?.textContent!),
+    killsDeathsDifferential: parseInt(
+      kddCell.querySelector(className)?.textContent!,
+    ),
+    killAssistTradeSurvivePercentage: parseInt(
+      kastCell.querySelector(className)?.textContent!.replaceAll("%", "")!,
+    ),
+    averageDamagePerRound: parseInt(
+      adrCell.querySelector(className)?.textContent!,
+    ),
+    headshotPercentage: parseInt(
+      hsCell.querySelector(className)?.textContent!.replaceAll("%", "")!,
+    ),
+    firstKills: parseInt(firstKillsCell.querySelector(className)?.textContent!),
+    firstDeaths: parseInt(
+      firstDeathsCell.querySelector(className)?.textContent!,
+    ),
+    firstKillDifferential: parseInt(
+      firstKillDifferentialCell.querySelector(className)?.textContent!,
+    ),
+  });
+  const bothRoundStats = extractRoundStats(SIDES[0]);
+  const attackingRoundStats = extractRoundStats(SIDES[1]);
+  const defendingRoundStats = extractRoundStats(SIDES[2]);
 
   return {
     playerName:
@@ -210,9 +222,8 @@ function extractScore(gameId: string): MapScore | null {
   const header = gameElement.querySelector(".vm-stats-game-header")!;
   const scores = header.querySelectorAll(".score");
 
-  const [team1Score, team2Score] = Array.from(scores).map(
-    (score) => score.textContent?.trim() ?? "0",
-  );
+  const team1Score = scores.item(0)?.textContent?.trim() ?? "0";
+  const team2Score = scores.item(1)?.textContent?.trim() ?? "0";
   return {
     team1: parseInt(team1Score),
     team2: parseInt(team2Score),

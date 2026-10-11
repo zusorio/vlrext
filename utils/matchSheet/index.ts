@@ -1,17 +1,17 @@
-import { diagnose, parseBlocks, source } from "./blocks.js";
+import { diagnose, parseBlocks, source } from "./blocks";
 import {
   cell,
   gridFromClipboard,
   gridFromCompanion,
   nameKey,
   type Grid,
-} from "./grid.js";
-import { resolveMatch, toMapVeto } from "./resolve.js";
-import type { Diagnostic, MapVetoResult, ParsedSheet } from "./types.js";
+} from "./grid";
+import { resolveMatch, toMapVeto } from "./resolve";
+import type { Diagnostic, MapVetoResult, ParsedSheet } from "./types";
 
-export * from "./types.js";
-export { gridFromClipboard, gridFromCompanion } from "./grid.js";
-export { toMapVeto } from "./resolve.js";
+export * from "./types";
+export { gridFromClipboard, gridFromCompanion } from "./grid";
+export { toMapVeto } from "./resolve";
 
 /** Split on match headings, stage changes, and otherwise unnumbered veto boxes. */
 export function parseMatchGrid(grid: Grid): ParsedSheet {
@@ -120,11 +120,13 @@ export function parseMatchGrid(grid: Grid): ParsedSheet {
           match.startRow - 1,
           Math.max(
             0,
-            grid[match.startRow - 1].findIndex((value) => value.trim()),
+            (grid[match.startRow - 1] ?? []).findIndex((value) => value.trim()),
           ),
         ),
       );
-      const message = `The ${repeated[0].stage ?? "unlabeled stage"} / Match ${repeated[0].matchNumber} heading appears more than once. These blocks remain separate.`;
+      const first = repeated[0];
+      if (!first) continue;
+      const message = `The ${first.stage ?? "unlabeled stage"} / Match ${first.matchNumber} heading appears more than once. These blocks remain separate.`;
       diagnose(diagnostics, "duplicate-match-heading", message, locations);
       repeated.forEach((match) =>
         diagnose(
@@ -186,5 +188,8 @@ export function parseClipboardMapVeto(text: string): MapVetoResult {
         "Could not find the matchup or Map Vetoes header. Copy the complete three-column map-veto box.",
       ],
     };
-  return toMapVeto(sheet.matches[0]);
+  const [match] = sheet.matches;
+  return match
+    ? toMapVeto(match)
+    : { ok: false, errors: ["Could not find a match in the copied source."] };
 }

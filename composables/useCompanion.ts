@@ -1,9 +1,6 @@
-import { computed, onMounted, onUnmounted, ref } from "vue";
-import { browser, type Browser } from "wxt/browser";
 import { availableMatches } from "@/utils/companion/matches";
+import { companionConfig, companionState } from "@/utils/companion/storage";
 import {
-  CONFIG_KEY,
-  STATE_KEY,
   emptyConfig,
   emptyState,
   type CompanionCommand,
@@ -30,29 +27,32 @@ export function useCompanion() {
   );
   let interval: ReturnType<typeof setInterval> | undefined;
   let changes = 0;
-  const listener = (
-    items: Record<string, Browser.storage.StorageChange>,
-    area: string,
-  ) => {
-    if (area !== "local") return;
-    changes++;
-    if (items[CONFIG_KEY])
-      config.value = items[CONFIG_KEY].newValue ?? emptyConfig();
-    if (items[STATE_KEY])
-      state.value = items[STATE_KEY].newValue ?? emptyState();
-  };
+  let unwatch: Array<() => void> = [];
+
   onMounted(async () => {
-    browser.storage.onChanged.addListener(listener);
+    unwatch = [
+      companionConfig.watch((value) => {
+        changes++;
+        config.value = value;
+      }),
+      companionState.watch((value) => {
+        changes++;
+        state.value = value;
+      }),
+    ];
     interval = setInterval(() => {
       now.value = Date.now();
     }, 15_000);
     const version = changes;
     try {
-      const saved = await browser.storage.local.get([CONFIG_KEY, STATE_KEY]);
+      const [savedConfig, savedState] = await Promise.all([
+        companionConfig.getValue(),
+        companionState.getValue(),
+      ]);
       // A newer storage event must not be overwritten by an older initial read.
       if (changes === version) {
-        config.value = saved[CONFIG_KEY] ?? emptyConfig();
-        state.value = saved[STATE_KEY] ?? emptyState();
+        config.value = savedConfig;
+        state.value = savedState;
       }
     } catch (cause) {
       error.value = String(cause);
@@ -60,10 +60,12 @@ export function useCompanion() {
       loading.value = false;
     }
   });
+
   onUnmounted(() => {
-    browser.storage.onChanged.removeListener(listener);
+    unwatch.forEach((stop) => stop());
     if (interval) clearInterval(interval);
   });
+
   async function command(command: CompanionCommand) {
     busy.value = true;
     error.value = "";
@@ -84,5 +86,6 @@ export function useCompanion() {
       busy.value = false;
     }
   }
+
   return { config, state, loading, busy, error, matches, relevant, command };
 }
