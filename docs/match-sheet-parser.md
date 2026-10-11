@@ -92,9 +92,9 @@ There is a compatibility rule for an existing veto typo:
 a side row immediately below a pick with a different map number uses that pick's
 number as `effectiveMapNumber`, preserves the original `mapNumber`, and warns.
 
-This is a foundation for further reconciliation. It does not infer completed
-maps or series winners from intermediate scores, interpret winner abbreviations
-as aliases, infer forfeits or map advantages from scores, or pick a preferred
+This is a foundation for further reconciliation. It does not infer series
+winners from intermediate scores, interpret winner abbreviations as aliases,
+infer forfeits or map advantages from scores, or pick a preferred
 score copy when sources disagree. Scores reconcile by named teams after panel
 assignment, and genuine score conflicts remain unresolved. Dates and times retain the source's text and timezone
 labels rather than inventing conversions.
@@ -105,6 +105,10 @@ labels rather than inventing conversions.
 team membership, a supported ban pattern, and one pick/decider and side choice
 per map. It supports BO3, BO5, and BO5 Advantage. Team 1/2 follows the veto's
 Team A/B assignment. An ATK choice selects the other team as Defense.
+When both team scores for a map resolve without conflict, the Barracks adapter
+also fills that map's score in Team 1-Team 2 order and selects the higher-scoring
+team as its winner. Missing, tied, partial, or conflicting scores leave the
+destination score and winner unchanged.
 
 Contradictory or incomplete veto data prevents filling. Stale matchup headers,
 invalid secondary sides, and corrected map panels warn without blocking a complete

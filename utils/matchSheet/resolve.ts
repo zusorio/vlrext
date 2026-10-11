@@ -5,6 +5,7 @@ export { reconcile } from "./policy";
 import type {
   Diagnostic,
   Field,
+  MapVeto,
   MapVetoResult,
   MatchBlocks,
   MatchFormat,
@@ -515,7 +516,7 @@ export function toMapVeto(match: ParsedMatch): MapVetoResult {
     )
       errors.push(`The team for “${action.label}” is not Team A or Team B.`);
   }
-  const maps: { map: string; selectedBy: string; defense: string }[] = [];
+  const maps: MapVeto["maps"] = [];
   for (let number = 1; number <= count; number += 1) {
     const candidates = veto.actions.filter(
       (action) => action.effectiveMapNumber === number,
@@ -565,7 +566,27 @@ export function toMapVeto(match: ParsedMatch): MapVetoResult {
       errors.push(
         `Map ${number} has conflicting veto or individual-map data. Check the source before filling.`,
       );
-    if (map && selectedBy && defense) maps.push({ map, selectedBy, defense });
+    const scoreFor = (team: string | null | undefined) =>
+      resolved?.scores.find(
+        (candidate) => team && nameKey(candidate.team) === nameKey(team),
+      )?.score;
+    const team1Score = scoreFor(a);
+    const team2Score = scoreFor(b);
+    const score: [number, number] | null =
+      team1Score?.status === "resolved" &&
+      team1Score.value !== null &&
+      team2Score?.status === "resolved" &&
+      team2Score.value !== null
+        ? [team1Score.value, team2Score.value]
+        : null;
+    const winner =
+      score === null || score[0] === score[1]
+        ? null
+        : score[0] > score[1]
+          ? (a ?? null)
+          : (b ?? null);
+    if (map && selectedBy && defense)
+      maps.push({ map, selectedBy, defense, score, winner });
   }
   const allMaps = [...team1Bans, ...team2Bans, ...maps.map((map) => map.map)];
   const duplicates = allMaps.filter(

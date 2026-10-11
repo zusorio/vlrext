@@ -31,7 +31,26 @@ test("the clipboard veto parser accepts both cropped and full match data", () =>
   );
   const complete = veto(fullMatch());
   expect(complete.ok).toBe(true);
-  expect(complete).toEqual(cropped);
+  const withoutResults = (result) => ({
+    ...result,
+    value: {
+      ...result.value,
+      maps: result.value.maps.map(
+        ({ score: _score, winner: _winner, ...map }) => map,
+      ),
+    },
+  });
+  expect(withoutResults(complete)).toEqual(withoutResults(cropped));
+  expect(cropped.value.maps.map((map) => map.score)).toEqual([
+    null,
+    null,
+    null,
+  ]);
+  expect(cropped.value.maps.map((map) => map.winner)).toEqual([
+    null,
+    null,
+    null,
+  ]);
 });
 
 for (const format of ["BO3", "BO5", "BO5 Advantage"])

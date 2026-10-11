@@ -3,9 +3,12 @@ import type { MapVeto } from "../../matchSheet/types";
 import {
   availableOptions,
   chooseOption,
+  labeledInput,
   labeledSelect,
+  requireInput,
   requireSelect,
   selectGroups,
+  setInputValue,
   withSuppressedOverlays,
 } from "./materialForm";
 
@@ -37,8 +40,15 @@ export async function fillBarracksMapVeto(root: Element, veto: MapVeto) {
     const requiredTeams = [
       veto.team1,
       veto.team2,
-      ...veto.maps.flatMap((entry) => [entry.selectedBy, entry.defense]),
-    ].filter((value) => optionKey(value) !== optionKey("DECIDER"));
+      ...veto.maps.flatMap((entry) => [
+        entry.selectedBy,
+        entry.defense,
+        entry.winner,
+      ]),
+    ].filter(
+      (value): value is string =>
+        value !== null && optionKey(value) !== optionKey("DECIDER"),
+    );
     const requiredMaps = [
       ...veto.team1Bans,
       ...veto.team2Bans,
@@ -108,7 +118,21 @@ export async function fillBarracksMapVeto(root: Element, veto: MapVeto) {
     }
     if (
       selectGroups(root, "Selected By:").length < veto.maps.length ||
-      selectGroups(root, "Defense:").length < veto.maps.length
+      selectGroups(root, "Defense:").length < veto.maps.length ||
+      veto.maps.some(
+        (map, index) =>
+          map.winner !== null && !labeledSelect(root, "Winner:", index),
+      )
+    ) {
+      throw new Error(
+        "Barracks changed its map editor markup; no values were filled.",
+      );
+    }
+    if (
+      veto.maps.some(
+        (map, index) =>
+          map.score !== null && !labeledInput(root, "Score:", index),
+      )
     ) {
       throw new Error(
         "Barracks changed its map editor markup; no values were filled.",
@@ -127,6 +151,15 @@ export async function fillBarracksMapVeto(root: Element, veto: MapVeto) {
         map.selectedBy,
       );
       await chooseOption(requireSelect(root, "Defense:", index), map.defense);
+      if (map.winner !== null) {
+        await chooseOption(requireSelect(root, "Winner:", index), map.winner);
+      }
+      if (map.score !== null) {
+        setInputValue(
+          requireInput(root, "Score:", index),
+          `${map.score[0]}-${map.score[1]}`,
+        );
+      }
     }
   });
 }

@@ -42,6 +42,11 @@ export const labeledSelect = (root: Element, label: string, occurrence = 0) =>
     "mat-select",
   ) ?? null;
 
+export const labeledInput = (root: Element, label: string, occurrence = 0) =>
+  selectGroups(root, label)[occurrence]?.querySelector<HTMLInputElement>(
+    "input",
+  ) ?? null;
+
 export function requireSelect(
   root: Element,
   label: string,
@@ -50,6 +55,30 @@ export function requireSelect(
   const select = labeledSelect(root, label, occurrence);
   if (!select) throw new Error(`Barracks field “${label}” is unavailable.`);
   return select;
+}
+
+export function requireInput(
+  root: Element,
+  label: string,
+  occurrence = 0,
+): HTMLInputElement {
+  const input = labeledInput(root, label, occurrence);
+  if (!input) throw new Error(`Barracks field “${label}” is unavailable.`);
+  return input;
+}
+
+/** Update Angular-backed text fields the same way as a user edit. */
+export function setInputValue(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(
+    Object.getPrototypeOf(input),
+    "value",
+  )?.set;
+  if (setter) setter.call(input, value);
+  else input.value = value;
+
+  const EventConstructor = input.ownerDocument.defaultView?.Event ?? Event;
+  input.dispatchEvent(new EventConstructor("input", { bubbles: true }));
+  input.dispatchEvent(new EventConstructor("change", { bubbles: true }));
 }
 
 export async function closeOptions(document: Document) {

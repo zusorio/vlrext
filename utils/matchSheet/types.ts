@@ -161,7 +161,15 @@ export interface MapVeto {
   team2: string;
   team1Bans: string[];
   team2Bans: string[];
-  maps: { map: string; selectedBy: string; defense: string }[];
+  maps: {
+    map: string;
+    selectedBy: string;
+    defense: string;
+    /** Team 1 then Team 2; null unless both scores resolve unambiguously. */
+    score: [number, number] | null;
+    /** Null unless a complete, resolved score has one clear winner. */
+    winner: string | null;
+  }[];
 }
 
 export type MapVetoResult =
