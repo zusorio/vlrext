@@ -1,55 +1,77 @@
 import BarracksMapImporter from "@/components/BarracksMapImporter.vue";
+import { barracksAutofillTargets } from "@/utils/autofill/barracks";
 import "@/assets/main.css";
 
 export default defineContentScript({
   matches: ["https://controller.barracks.gg/*"],
   cssInjectionMode: "ui",
   async main(ctx) {
-    let ui: Awaited<ReturnType<typeof createShadowRootUi>> | undefined;
-    let mounting = false;
+    type MountedUi = Awaited<ReturnType<typeof createShadowRootUi>>;
+    const mounted = new Map<Element, Map<string, MountedUi>>();
+    const mounting = new Map<Element, Set<string>>();
+    let uiNumber = 0;
 
-    const syncImporter = async () => {
-      const editor = document.querySelector("app-val-map-select-multi-v2");
-      if (!editor && ui) {
-        ui.remove();
-        ui = undefined;
-        return;
+    const syncImporters = async () => {
+      for (const [root, targets] of mounted)
+        if (!document.contains(root)) {
+          targets.forEach((ui) => ui.remove());
+          mounted.delete(root);
+        }
+
+      for (const target of barracksAutofillTargets) {
+        for (const root of target.findRoots(document)) {
+          if (
+            mounted.get(root)?.has(target.id) ||
+            mounting.get(root)?.has(target.id)
+          )
+            continue;
+          const pending = mounting.get(root) ?? new Set<string>();
+          pending.add(target.id);
+          mounting.set(root, pending);
+          try {
+            const nextUi = await createShadowRootUi(ctx, {
+              name: `vlrext-${target.id}-${++uiNumber}`,
+              position: "inline",
+              anchor: root,
+              append: "before",
+              onMount(container) {
+                const app = createApp(BarracksMapImporter, {
+                  target,
+                  targetRoot: root,
+                });
+                app.mount(container);
+                return app;
+              },
+              onRemove(app) {
+                app?.unmount();
+              },
+            });
+            if (document.contains(root)) {
+              nextUi.mount();
+              const targets = mounted.get(root) ?? new Map<string, MountedUi>();
+              targets.set(target.id, nextUi);
+              mounted.set(root, targets);
+            }
+          } finally {
+            const pendingTargets = mounting.get(root);
+            pendingTargets?.delete(target.id);
+            if (!pendingTargets?.size) mounting.delete(root);
+          }
+        }
       }
-      if (!editor || ui || mounting) return;
-
-      mounting = true;
-      const nextUi = await createShadowRootUi(ctx, {
-        name: "vlrext-barracks-map-importer",
-        position: "inline",
-        anchor: editor,
-        append: "before",
-        onMount(container) {
-          const app = createApp(BarracksMapImporter);
-          app.mount(container);
-          return app;
-        },
-        onRemove(app) {
-          app?.unmount();
-        },
-      });
-
-      if (document.contains(editor)) {
-        nextUi.mount();
-        ui = nextUi;
-      }
-      mounting = false;
     };
 
-    const observer = new MutationObserver(() => void syncImporter());
+    const observer = new MutationObserver(() => void syncImporters());
     observer.observe(document.documentElement, {
       childList: true,
       subtree: true,
     });
-    await syncImporter();
+    await syncImporters();
 
     ctx.onInvalidated(() => {
       observer.disconnect();
-      ui?.remove();
+      mounted.forEach((targets) => targets.forEach((ui) => ui.remove()));
+      mounted.clear();
     });
   },
 });

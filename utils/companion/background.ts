@@ -28,11 +28,15 @@ export function startCompanionBackground() {
       });
   };
   browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
-    if (
-      sender.id !== browser.runtime.id ||
-      request?.channel !== "vlrext:companion"
-    )
-      return;
+    if (sender.id !== browser.runtime.id) return;
+    if (request?.channel === "vlrext:open-options") {
+      void browser.tabs
+        .create({ url: browser.runtime.getURL("options.html") })
+        .then(() => sendResponse({ ok: true }))
+        .catch((error) => sendResponse({ ok: false, error: String(error) }));
+      return true;
+    }
+    if (request?.channel !== "vlrext:companion") return;
     void service
       .handle(request.command as CompanionCommand)
       .then(async (reply) => {
@@ -55,7 +59,7 @@ export function startCompanionBackground() {
   });
   const action = browser.action ?? browser.browserAction;
   action?.onClicked.addListener(() => {
-    void browser.runtime.openOptionsPage();
+    void browser.tabs.create({ url: browser.runtime.getURL("options.html") });
   });
   void schedule();
 }

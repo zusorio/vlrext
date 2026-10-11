@@ -12,8 +12,9 @@ under Companion matches in the Barracks map editor.
    stale status, and any error.
 4. Search the matches and check those relevant to your workflow. **Preview** shows
    the parsed scores, map data, rosters, and reconciliation diagnostics.
-5. In Barracks, choose one of those relevant matches and click **Fill veto**.
-   Review and save the resulting form manually. Clipboard import stays available.
+5. In a supported Barracks form, choose one of those relevant matches and click
+   its fill action. Review and save the resulting form manually. Clipboard import
+   remains available through secondary icon actions when Companion cannot be used.
 
 Enabled sheets and the sheet index refresh every second while Companion Settings
 or the Barracks match picker is open. A background browser alarm refreshes once a
@@ -34,8 +35,9 @@ Reconnect to the same endpoint to rediscover tabs while preserving selections.
 
 Failed fetches retain the last successful rows, show the error, and mark their
 matches stale. Data also becomes stale after five seconds without a successful
-fetch. Stale or incomplete vetoes cannot fill Barracks. Scores with genuine
-conflicts remain visible; reconciliation follows the shared parser's veto priority.
+fetch. Stale data, or a match missing fields required by the current form, cannot
+fill Barracks. Scores with genuine conflicts remain visible; reconciliation
+follows the shared parser's veto priority.
 
 ## Implementation
 
@@ -56,6 +58,11 @@ time.
 `companionState` stores the sheet index and last successful column-keyed snapshots
 with timestamps/errors. The UI parses snapshots with the same match parser used
 by clipboard imports and subscribes to storage changes across tabs.
+
+Autofill is destination-driven. Each adapter receives the complete `ParsedMatch`,
+declares which fields its form requires, and scopes DOM changes to the detected
+form root. Adding another form does not require changes to Companion storage,
+refresh, match selection, or clipboard parsing. See `utils/autofill/README.md`.
 
 `pnpm test` covers response validation, request timeouts, enable/disable behavior,
 multiple selections, row insertion, duplicate identities/layouts, stale snapshots,

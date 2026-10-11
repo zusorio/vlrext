@@ -21,7 +21,7 @@ const companion = parseCompanionMatches(sheetJson);
 // Select a particular source block before requesting a form-ready veto.
 const result = toMapVeto(companion.matches[0]);
 if (result.ok) {
-  // result.value can be passed to fillBarracksMapVeto.
+  // A destination adapter can apply result.value to its explicit form root.
 }
 ```
 
@@ -112,7 +112,8 @@ veto. The seed's Team A/B selection must still agree with the veto assignment.
 Score conflicts and unassigned panels remain reviewable without blocking an
 otherwise consistent veto. Duplicate map choices keep the existing warning behavior.
 `parseClipboardMapVeto` rejects multi-match pastes rather than selecting the
-first match. `fillBarracksMapVeto` is the separate Barracks form adapter.
+first match. Autofill targets under `utils/autofill` own preparation and form
+application; both Companion and clipboard fallback pass them a `ParsedMatch`.
 
 ## Validation
 
