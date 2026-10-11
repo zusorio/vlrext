@@ -5,6 +5,10 @@ import {
   barracksScheduleCountdownTarget,
   toScheduleCountdownMatch,
 } from "../utils/autofill/barracks/scheduleCountdown";
+import {
+  barracksLiveScoreboardTarget,
+  toLiveScoreboard,
+} from "../utils/autofill/barracks/liveScoreboard";
 import { setInputValue } from "../utils/autofill/barracks/materialForm";
 import { parseCompanionMatches, toMapVeto } from "../utils/matchSheet/index";
 import { companion, fullMatch, vetoGrid } from "./matchSheetFixtures.mjs";
@@ -61,6 +65,32 @@ test("the Spotify 8-match target projects resolved series scores", () => {
   match.seriesScores = parsed(fullMatch()).seriesScores;
   match.seriesScores[0].score.status = "conflict";
   expect(barracksScheduleCountdownTarget.prepare(match).ready).toBe(false);
+});
+
+test("the live scoreboard target projects the selected match without requiring a map", () => {
+  const match = parsed(fullMatch());
+  const readiness = barracksLiveScoreboardTarget.prepare(match);
+  expect(readiness.ready).toBe(true);
+  expect(readiness.summary).toBe("Alpha vs Beta · 2-0");
+  expect(toLiveScoreboard(match)).toMatchObject({
+    ok: true,
+    value: {
+      format: "BO3",
+      team1: "Alpha",
+      team2: "Beta",
+      score1: 2,
+      score2: 0,
+    },
+  });
+
+  match.format = null;
+  match.seriesScores = [];
+  const pending = toLiveScoreboard(match);
+  expect(pending).toMatchObject({
+    ok: true,
+    value: { format: null, score1: null, score2: null },
+  });
+  expect(pending.warnings).toHaveLength(3);
 });
 
 test("the Spotify 8-match target accepts at most eight assigned matches", async () => {

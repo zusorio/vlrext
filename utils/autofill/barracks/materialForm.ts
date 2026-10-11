@@ -124,6 +124,29 @@ async function openOptions(select: HTMLElement) {
   return options;
 }
 
+function selectedValue(select: HTMLElement) {
+  return (
+    select
+      .querySelector<HTMLElement>(".mat-select-min-line")
+      ?.textContent?.trim() ??
+    select.textContent?.trim() ??
+    ""
+  );
+}
+
+async function waitForSelectedOption(
+  select: HTMLElement,
+  value: string,
+  timeoutMs = 2000,
+) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    if (optionKey(selectedValue(select)) === optionKey(value)) return;
+    await delay(select.ownerDocument, 50);
+  }
+  throw new Error(`Barracks did not select “${value}”.`);
+}
+
 export async function availableOptions(select: HTMLElement) {
   const options = await openOptions(select);
   const values = options.map((option) => option.textContent?.trim() ?? "");
@@ -132,7 +155,7 @@ export async function availableOptions(select: HTMLElement) {
 }
 
 export async function chooseOption(select: HTMLElement, value: string) {
-  const current = select.textContent?.trim() ?? "";
+  const current = selectedValue(select);
   if (optionKey(current) === optionKey(value)) return;
 
   const options = await openOptions(select);
@@ -149,10 +172,10 @@ export async function chooseOption(select: HTMLElement, value: string) {
   }
   const option = exact[0];
   if (!option) throw new Error(`Barracks has no option matching “${value}”.`);
-  const optionContent =
-    option.querySelector<HTMLElement>(".mat-option-text") ?? option;
-  optionContent.click();
-  await delay(select.ownerDocument, 100);
+  // Material attaches the selection handler to the mat-option host. Clicking
+  // the host is more reliable while Angular is rebuilding dependent fields.
+  option.click();
+  await waitForSelectedOption(select, value);
 }
 
 export async function withSuppressedOverlays<T>(

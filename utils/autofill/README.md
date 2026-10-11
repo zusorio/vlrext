@@ -21,3 +21,8 @@ The map-veto adapter and its scoped DOM implementation live together under
 `barracks/` as the reference implementation. Future match-details, roster, map,
 score, timeout, or tech-pause forms can read the full canonical `ParsedMatch`;
 no Companion or clipboard changes are required.
+
+Live-match adapters set `source: "live"`. They use the shared live-page match
+context mounted once on `app-stream`; the adapter remains responsible only for
+its own form markup and data validation. The initial live adapter fills the
+series scoreboard in the Live Match Options sidebar.

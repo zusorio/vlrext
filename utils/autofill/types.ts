@@ -16,8 +16,12 @@ export interface AutofillTarget {
   id: string;
   label: string;
   actionLabel: string;
+  /** Live-page targets use the page-wide match context instead of a local picker. */
+  source?: "match" | "live";
   /** When present, the picker can assign several source matches to one form. */
   maxMatches?: number;
+  /** Optional inline mount point for compact destination controls. */
+  uiAnchor?: (root: Element) => Element;
   findRoots(scope: ParentNode): Element[];
   prepare(match: ParsedMatch): AutofillReadiness;
   fill(root: Element, match: ParsedMatch): Promise<void>;
@@ -37,7 +41,9 @@ export interface AutofillTargetDefinition<T> {
   id: string;
   label: string;
   actionLabel: string;
+  source?: "match" | "live";
   maxMatches?: number;
+  uiAnchor?: (root: Element) => Element;
   selector: string;
   prepare(match: ParsedMatch): AutofillPreparation<T>;
   apply(root: Element, value: T): Promise<void>;
@@ -52,7 +58,9 @@ export function defineAutofillTarget<T>(
     id: definition.id,
     label: definition.label,
     actionLabel: definition.actionLabel,
+    source: definition.source ?? "match",
     maxMatches: definition.maxMatches,
+    uiAnchor: definition.uiAnchor,
     findRoots: (scope) =>
       Array.from(scope.querySelectorAll(definition.selector)),
     prepare(match) {
