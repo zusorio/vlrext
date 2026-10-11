@@ -7,12 +7,41 @@ import MatchSheetDetails from "./MatchSheetDetails.vue";
 const props = defineProps<{ target: AutofillTarget; targetRoot: Element }>();
 const { config, state, loading, error, relevant } = useCompanion();
 const selected = ref("");
+const selectedMany = ref<string[]>([]);
 const filling = ref(false);
 const details = ref(false);
 const status = ref("");
-watch(relevant, (items) => {
-  if (!items.some((item) => item.key === selected.value))
+const initializedMany = ref(false);
+const multiple = computed(() => (props.target.maxMatches ?? 1) > 1);
+const maxMatches = computed(() => props.target.maxMatches ?? 1);
+const selectableKeys = computed(() =>
+  relevant.value
+    .filter((item) => {
+      const readiness = props.target.prepare(item.match);
+      return !item.stale && readiness.ready;
+    })
+    .map((item) => item.key),
+);
+function isSelectable(item: (typeof relevant.value)[number]) {
+  return selectableKeys.value.includes(item.key);
+}
+function issueFor(item: (typeof relevant.value)[number]) {
+  if (item.stale) return "Companion data is stale";
+  return props.target.prepare(item.match).errors.join(" ");
+}
+watch([relevant, selectableKeys], ([items, eligible]) => {
+  if (multiple.value) {
+    const available = new Set(items.map((item) => item.key));
+    const retained = selectedMany.value.filter(
+      (key) => available.has(key) && eligible.includes(key),
+    );
+    selectedMany.value = initializedMany.value
+      ? retained.slice(0, maxMatches.value)
+      : eligible.slice(0, maxMatches.value);
+    if (eligible.length) initializedMany.value = true;
+  } else if (!items.some((item) => item.key === selected.value)) {
     selected.value = items.length === 1 ? (items[0]?.key ?? "") : "";
+  }
 });
 watch(selected, () => {
   status.value = "";
@@ -20,11 +49,30 @@ watch(selected, () => {
 const item = computed(() =>
   relevant.value.find((item) => item.key === selected.value),
 );
+const items = computed(() =>
+  selectedMany.value
+    .map((key) => relevant.value.find((item) => item.key === key))
+    .filter((item): item is (typeof relevant.value)[number] => Boolean(item)),
+);
 const readiness = computed(() =>
   item.value ? props.target.prepare(item.value.match) : null,
 );
+const manyReadiness = computed(() =>
+  items.value.map((item) => ({
+    item,
+    readiness: props.target.prepare(item.match),
+  })),
+);
 const unavailable = computed(
   () => config.value.selectedMatches.length - relevant.value.length,
+);
+const manyReady = computed(
+  () =>
+    items.value.length > 0 &&
+    items.value.length <= maxMatches.value &&
+    manyReadiness.value.every(
+      ({ item, readiness }) => readiness.ready && !item.stale,
+    ),
 );
 async function fill() {
   const current = item.value;
@@ -40,6 +88,32 @@ async function fill() {
   } finally {
     filling.value = false;
   }
+}
+async function fillMany() {
+  if (!manyReady.value || filling.value || !props.target.fillMany) return;
+  filling.value = true;
+  status.value = `Filling ${items.value.length} Barracks matches…`;
+  try {
+    await props.target.fillMany(
+      props.targetRoot,
+      items.value.map((item) => item.match),
+    );
+    status.value = `Filled ${items.value.length} match scores. Review the form, then save manually.`;
+  } catch (cause) {
+    status.value = cause instanceof Error ? cause.message : String(cause);
+  } finally {
+    filling.value = false;
+  }
+}
+function moveMany(key: string, direction: -1 | 1) {
+  const index = selectedMany.value.indexOf(key);
+  const nextIndex = index + direction;
+  if (index < 0 || nextIndex < 0 || nextIndex >= selectedMany.value.length)
+    return;
+  const next = [...selectedMany.value];
+  [next[index], next[nextIndex]] = [next[nextIndex]!, next[index]!];
+  selectedMany.value = next;
+  status.value = "";
 }
 </script>
 
@@ -69,7 +143,7 @@ async function fill() {
       {{ unavailable === 1 ? "match is" : "matches are" }} unavailable or
       ambiguous. Review Settings.
     </InlineNotice>
-    <template v-if="relevant.length">
+    <template v-if="relevant.length && !multiple">
       <div class="flex flex-wrap items-center gap-2">
         <select
           id="companion-match"
@@ -124,6 +198,152 @@ async function fill() {
         <MatchSheetDetails v-if="details" :match="item.match" />
       </template>
     </template>
+    <template v-else-if="relevant.length && multiple">
+      <p class="mb-2 text-xs text-[#b8c0cc]">
+        Select up to {{ maxMatches }} matches. They fill the form in the order
+        shown below, starting at Match 1.
+      </p>
+      <div
+        class="max-h-52 overflow-y-auto rounded-md border border-[#2b3445] p-2"
+      >
+        <p
+          v-if="items.length"
+          class="m-0 px-1 pb-1 text-[11px] font-semibold text-[#b8c0cc]"
+        >
+          Assigned order
+        </p>
+        <TransitionGroup name="match-list" tag="div" class="space-y-1">
+          <div
+            v-for="(match, index) in items"
+            :key="match.key"
+            class="flex items-start gap-2 rounded px-1 py-1 text-xs hover:bg-[#151e2b]"
+          >
+            <input
+              v-model="selectedMany"
+              type="checkbox"
+              :value="match.key"
+              :disabled="filling"
+              class="mt-0.5 accent-[#ff4655]"
+            />
+            <span class="min-w-4 text-[#b8c0cc]">{{ index + 1 }}.</span>
+            <span class="min-w-0 flex-1"
+              >{{ match.label }} · {{ match.sheet.name }} ·
+              {{ match.sheet.workbookTitle }}</span
+            >
+            <button
+              type="button"
+              class="rounded border border-[#465166] px-1 text-[#b8c0cc] disabled:opacity-30"
+              :disabled="filling || index === 0"
+              :aria-label="`Move ${match.label} up`"
+              @click="moveMany(match.key, -1)"
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              class="rounded border border-[#465166] px-1 text-[#b8c0cc] disabled:opacity-30"
+              :disabled="filling || index === items.length - 1"
+              :aria-label="`Move ${match.label} down`"
+              @click="moveMany(match.key, 1)"
+            >
+              ↓
+            </button>
+          </div>
+        </TransitionGroup>
+        <p
+          v-if="relevant.length > items.length"
+          class="m-0 px-1 pt-1 text-[11px] font-semibold text-[#b8c0cc]"
+        >
+          Other relevant matches
+        </p>
+        <TransitionGroup name="match-list" tag="div" class="space-y-1">
+          <label
+            v-for="match in relevant.filter(
+              (candidate) => !selectedMany.includes(candidate.key),
+            )"
+            :key="match.key"
+            class="flex items-start gap-2 rounded px-1 py-1 text-xs hover:bg-[#151e2b]"
+            :class="{ 'opacity-50': !isSelectable(match) }"
+          >
+            <input
+              v-model="selectedMany"
+              type="checkbox"
+              :value="match.key"
+              :disabled="
+                filling ||
+                !isSelectable(match) ||
+                selectedMany.length >= maxMatches
+              "
+              class="mt-0.5 accent-[#ff4655]"
+            />
+            <span
+              >{{ match.label }} · {{ match.sheet.name }} ·
+              {{ match.sheet.workbookTitle
+              }}<span v-if="!isSelectable(match)">
+                — {{ issueFor(match) }}</span
+              ></span
+            >
+          </label>
+        </TransitionGroup>
+      </div>
+      <div class="mt-2 flex flex-wrap items-center gap-2">
+        <ActionButton
+          variant="primary"
+          size="compact"
+          :disabled="filling || !manyReady"
+          @click="fillMany"
+        >
+          {{ filling ? "Filling…" : `${target.actionLabel} (${items.length})` }}
+        </ActionButton>
+        <span class="text-xs text-[#b8c0cc]">
+          {{ items.length }}/{{ maxMatches }} selected
+        </span>
+      </div>
+      <ul
+        v-if="items.length && !manyReady"
+        class="my-2 list-disc pl-5 text-xs text-[#ffe09a]"
+      >
+        <li v-for="entry in manyReadiness" :key="entry.item.key">
+          <template v-if="entry.item.stale">
+            {{ entry.item.label }}: Companion data is stale.
+          </template>
+          <template v-else-if="!entry.readiness.ready">
+            {{ entry.item.label }}: {{ entry.readiness.errors.join(" ") }}
+          </template>
+        </li>
+      </ul>
+      <template v-if="details">
+        <div v-for="entry in manyReadiness" :key="`${entry.item.key}-details`">
+          <p class="mt-2 mb-1 text-xs text-[#b8c0cc]">{{ entry.item.label }}</p>
+          <MatchSheetDetails :match="entry.item.match" />
+        </div>
+      </template>
+      <label
+        v-if="items.length"
+        class="my-2 flex items-center gap-1.5 text-xs text-[#b8c0cc]"
+      >
+        <input v-model="details" type="checkbox" class="accent-[#ff4655]" />
+        Show match data and corrections
+      </label>
+    </template>
     <InlineNotice v-if="status" role="status">{{ status }}</InlineNotice>
   </section>
 </template>
+
+<style scoped>
+.match-list-move,
+.match-list-enter-active,
+.match-list-leave-active {
+  transition: all 180ms ease;
+}
+
+.match-list-enter-from,
+.match-list-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.match-list-leave-active {
+  position: absolute;
+}
+</style>

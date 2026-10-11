@@ -1,6 +1,10 @@
 import { expect, test, vi } from "vitest";
 import { defineAutofillTarget } from "../utils/autofill/types";
 import { barracksMapVetoTarget } from "../utils/autofill/barracks/mapVeto";
+import {
+  barracksScheduleCountdownTarget,
+  toScheduleCountdownMatch,
+} from "../utils/autofill/barracks/scheduleCountdown";
 import { setInputValue } from "../utils/autofill/barracks/materialForm";
 import { parseCompanionMatches, toMapVeto } from "../utils/matchSheet/index";
 import { companion, fullMatch, vetoGrid } from "./matchSheetFixtures.mjs";
@@ -18,6 +22,43 @@ test("the map-veto target projects canonical match data without source knowledge
   const incomplete = vetoGrid();
   incomplete[10][1] = "";
   expect(barracksMapVetoTarget.prepare(parsed(incomplete)).ready).toBe(false);
+});
+
+test("the Spotify 8-match target projects resolved series scores", () => {
+  const match = parsed(fullMatch());
+  const readiness = barracksScheduleCountdownTarget.prepare(match);
+  expect(readiness.ready).toBe(true);
+  expect(readiness.summary).toBe("Alpha vs Beta · 2-0");
+  expect(toScheduleCountdownMatch(match)).toMatchObject({
+    ok: true,
+    value: { team1: "Alpha", team2: "Beta", score1: 2, score2: 0 },
+  });
+
+  match.seriesScores = [];
+  expect(toScheduleCountdownMatch(match)).toMatchObject({
+    ok: true,
+    value: { team1: "Alpha", team2: "Beta", score1: null, score2: null },
+  });
+
+  match.seriesScores = [
+    { team: "Alpha", score: { status: "missing", value: null } },
+    { team: "Beta", score: { status: "missing", value: null } },
+  ];
+  expect(barracksScheduleCountdownTarget.prepare(match).ready).toBe(true);
+
+  match.seriesScores = parsed(fullMatch()).seriesScores;
+  match.seriesScores[0].score.status = "conflict";
+  expect(barracksScheduleCountdownTarget.prepare(match).ready).toBe(false);
+});
+
+test("the Spotify 8-match target accepts at most eight assigned matches", async () => {
+  expect(barracksScheduleCountdownTarget.maxMatches).toBe(8);
+  await expect(
+    barracksScheduleCountdownTarget.fillMany?.(
+      {},
+      Array.from({ length: 9 }, () => parsed(fullMatch())),
+    ),
+  ).rejects.toThrow("at most 8");
 });
 
 test("the map-veto projection includes only complete, resolved map results", () => {

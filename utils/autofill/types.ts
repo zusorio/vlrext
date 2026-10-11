@@ -16,9 +16,12 @@ export interface AutofillTarget {
   id: string;
   label: string;
   actionLabel: string;
+  /** When present, the picker can assign several source matches to one form. */
+  maxMatches?: number;
   findRoots(scope: ParentNode): Element[];
   prepare(match: ParsedMatch): AutofillReadiness;
   fill(root: Element, match: ParsedMatch): Promise<void>;
+  fillMany?(root: Element, matches: ParsedMatch[]): Promise<void>;
 }
 
 export type AutofillPreparation<T> =
@@ -34,9 +37,11 @@ export interface AutofillTargetDefinition<T> {
   id: string;
   label: string;
   actionLabel: string;
+  maxMatches?: number;
   selector: string;
   prepare(match: ParsedMatch): AutofillPreparation<T>;
   apply(root: Element, value: T): Promise<void>;
+  applyMany?(root: Element, values: T[]): Promise<void>;
 }
 
 /** Keeps a target's prepared payload private and exposes one uniform API. */
@@ -47,6 +52,7 @@ export function defineAutofillTarget<T>(
     id: definition.id,
     label: definition.label,
     actionLabel: definition.actionLabel,
+    maxMatches: definition.maxMatches,
     findRoots: (scope) =>
       Array.from(scope.querySelectorAll(definition.selector)),
     prepare(match) {
@@ -70,5 +76,26 @@ export function defineAutofillTarget<T>(
       if (!result.ok) throw new Error(result.errors.join(" "));
       await definition.apply(root, result.value);
     },
+    ...(definition.maxMatches
+      ? {
+          async fillMany(root: Element, matches: ParsedMatch[]) {
+            if (matches.length > definition.maxMatches!)
+              throw new Error(
+                `${definition.label} supports at most ${definition.maxMatches} matches.`,
+              );
+            const prepared = matches.map((match) => definition.prepare(match));
+            const errors = prepared.flatMap((result) =>
+              result.ok ? [] : result.errors,
+            );
+            if (errors.length) throw new Error(errors.join(" "));
+            const values = prepared.flatMap((result) =>
+              result.ok ? [result.value] : [],
+            );
+            if (definition.applyMany) await definition.applyMany(root, values);
+            else
+              for (const value of values) await definition.apply(root, value);
+          },
+        }
+      : {}),
   };
 }
