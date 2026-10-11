@@ -31,13 +31,25 @@ test("the Spotify 8-match target projects resolved series scores", () => {
   expect(readiness.summary).toBe("Alpha vs Beta · 2-0");
   expect(toScheduleCountdownMatch(match)).toMatchObject({
     ok: true,
-    value: { team1: "Alpha", team2: "Beta", score1: 2, score2: 0 },
+    value: {
+      team1: "Alpha",
+      team2: "Beta",
+      score1: 2,
+      score2: 0,
+      winner: "Team 1",
+    },
   });
 
   match.seriesScores = [];
   expect(toScheduleCountdownMatch(match)).toMatchObject({
     ok: true,
-    value: { team1: "Alpha", team2: "Beta", score1: null, score2: null },
+    value: {
+      team1: "Alpha",
+      team2: "Beta",
+      score1: null,
+      score2: null,
+      winner: "None",
+    },
   });
 
   match.seriesScores = [

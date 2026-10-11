@@ -12,11 +12,14 @@ import {
   withSuppressedOverlays,
 } from "./materialForm";
 
+export type ScheduleCountdownWinner = "Team 1" | "Team 2" | "None";
+
 export interface ScheduleCountdownMatch {
   team1: string;
   team2: string;
   score1: number | null;
   score2: number | null;
+  winner: ScheduleCountdownWinner;
 }
 
 function scoreFor(match: ParsedMatch, team: string) {
@@ -75,6 +78,13 @@ export function toScheduleCountdownMatch(match: ParsedMatch):
   )
     return { ok: false, errors: [...new Set(errors)] };
 
+  const winner =
+    noScoreYet || team1Score!.value! === team2Score!.value!
+      ? "None"
+      : team1Score!.value! > team2Score!.value!
+        ? "Team 1"
+        : "Team 2";
+
   return {
     ok: true,
     value: {
@@ -82,6 +92,7 @@ export function toScheduleCountdownMatch(match: ParsedMatch):
       team2,
       score1: noScoreYet ? null : team1Score!.value,
       score2: noScoreYet ? null : team2Score!.value,
+      winner,
     },
     summary: `${team1} vs ${team2} · ${noScoreYet ? "score pending" : `${team1Score!.value}-${team2Score!.value}`}`,
     warnings: [],
@@ -125,6 +136,9 @@ export async function fillBarracksScheduleCountdown(
           requiredScore(root, "Team 2:", index),
         ] as const,
     );
+    const winnerFields = matches.map((_, index) =>
+      requiredField(root, "Winner:", index),
+    );
 
     if (!matches.length) return;
     const teamOptions = await availableOptions(team1Fields[0]!);
@@ -146,6 +160,7 @@ export async function fillBarracksScheduleCountdown(
         setInputValue(scoreFields[index]![0], String(match.score1));
       if (match.score2 !== null)
         setInputValue(scoreFields[index]![1], String(match.score2));
+      await chooseOption(winnerFields[index]!, match.winner);
     }
   });
 }
