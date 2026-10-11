@@ -1,9 +1,11 @@
-  import { browser, type Browser } from "wxt/browser";
+import { browser, type Browser } from "wxt/browser";
+import { startCompanionBackground } from "@/utils/companion/background";
 import {
   alphabetizeBarracksResponse,
   isBarracksAlphabetizedList,
 } from "@/utils/barracksAlphabetizer";
 export default defineBackground(() => {
+  startCompanionBackground();
   if (import.meta.env.BROWSER !== "firefox") return;
 
   const webRequest = browser.webRequest;

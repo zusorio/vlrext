@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import MatchSheetDetails from "./MatchSheetDetails.vue";
+import CompanionMatchPicker from "./CompanionMatchPicker.vue";
+import { parseClipboardMatches } from "@/utils/matchSheet";
 import {
   fillBarracksMapVeto,
   parseBarracksMapVeto,
@@ -10,6 +13,13 @@ const busyAction = ref<"read" | "fill" | null>(null);
 const status = ref("");
 const statusType = ref<"neutral" | "success" | "error">("neutral");
 const parseResult = computed(() => parseBarracksMapVeto(clipboardText.value));
+const parsedMatches = computed(() => {
+  try {
+    return parseClipboardMatches(clipboardText.value).matches;
+  } catch {
+    return [];
+  }
+});
 
 async function readClipboard(fillForm: boolean) {
   if (busyAction.value) return;
@@ -94,6 +104,8 @@ async function readClipboard(fillForm: boolean) {
         </button>
       </div>
     </header>
+
+    <CompanionMatchPicker />
 
     <p
       v-if="status"
@@ -181,6 +193,17 @@ async function readClipboard(fillForm: boolean) {
         Copy one complete three-column map-veto box, then choose an action
         above.
       </p>
+      <template v-for="match in parsedMatches" :key="match.id">
+        <MatchSheetDetails
+          v-if="
+            match.blocks.maps.length ||
+            match.blocks.scores.length ||
+            match.blocks.identity.date?.value ||
+            match.diagnostics.length
+          "
+          :match="match"
+        />
+      </template>
     </div>
   </aside>
 </template>
