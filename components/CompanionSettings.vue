@@ -9,6 +9,7 @@ import ActionButton from "./ActionButton.vue";
 import InlineNotice from "./InlineNotice.vue";
 import MatchSheetDetails from "./MatchSheetDetails.vue";
 import PanelCard from "./PanelCard.vue";
+import TeamNameSettings from "./TeamNameSettings.vue";
 
 const { config, state, loading, busy, error, matches, command } =
   useCompanion();
@@ -140,6 +141,8 @@ function unavailableLabel(key: string) {
       </InlineNotice>
       <InlineNotice v-if="loading">Loading settings…</InlineNotice>
     </PanelCard>
+
+    <TeamNameSettings />
 
     <PanelCard
       v-if="config.endpoint"

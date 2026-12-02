@@ -16,6 +16,11 @@ under Companion matches in the Barracks map editor.
    its fill action. Review and save the resulting form manually. Clipboard import
    remains available through secondary icon actions when Companion cannot be used.
 
+In **Team name mappings**, enter the name used in the sheet or clipboard and
+the corresponding Barracks league team name, then click **Save mapping**.
+The map veto and schedule forms use the saved names when autofilling. Mappings
+are available even when Companion is disconnected.
+
 Enabled sheets and the sheet index refresh every second while Companion Settings
 or the Barracks match picker is open. A background browser alarm refreshes once a
 minute when those views are closed; browser suspension can delay that fallback.

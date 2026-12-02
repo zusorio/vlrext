@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { defineAutofillTarget } from "../utils/autofill/types";
 import { barracksMapVetoTarget } from "../utils/autofill/barracks/mapVeto";
+import { fillBarracksMapVeto } from "../utils/autofill/barracks/mapVetoForm";
 import {
   barracksScheduleCountdownTarget,
   toScheduleCountdownMatch,
@@ -14,6 +15,37 @@ import { parseCompanionMatches, toMapVeto } from "../utils/matchSheet/index";
 import { companion, fullMatch, vetoGrid } from "./matchSheetFixtures.mjs";
 
 const parsed = (grid) => parseCompanionMatches(companion(grid)).matches[0];
+
+vi.mock("../utils/autofill/barracks/mapVetoForm", { spy: true });
+
+test("Barracks mappings preserve scores and apply to every veto team field", async () => {
+  const match = parsed(fullMatch());
+  const mappings = [{ source: " AL-PHA ", replacement: "Alpha Esports" }];
+  const original = toMapVeto(match).value;
+  const form = {};
+  vi.mocked(fillBarracksMapVeto).mockResolvedValueOnce(undefined);
+  await barracksMapVetoTarget.fill(form, match, mappings);
+  const rename = (name) => (name === "Alpha" ? "Alpha Esports" : name);
+  expect(fillBarracksMapVeto).toHaveBeenLastCalledWith(form, {
+    ...original,
+    team1: "Alpha Esports",
+    maps: original.maps.map((map) => ({
+      ...map,
+      selectedBy: rename(map.selectedBy),
+      defense: rename(map.defense),
+      winner: rename(map.winner),
+    })),
+  });
+  expect(toScheduleCountdownMatch(match, mappings)).toMatchObject({
+    ok: true,
+    value: { team1: "Alpha Esports", team2: "Beta", score1: 2, score2: 0, winner: "Team 1" },
+  });
+  expect(match.teamA.value).toBe("Alpha");
+
+  const collision = [{ source: "Alpha", replacement: "Beta" }];
+  expect(barracksMapVetoTarget.prepare(match, collision).ready).toBe(false);
+  expect(barracksScheduleCountdownTarget.prepare(match, collision).ready).toBe(false);
+});
 
 test("the map-veto target projects canonical match data without source knowledge", () => {
   const readiness = barracksMapVetoTarget.prepare(parsed(fullMatch()));

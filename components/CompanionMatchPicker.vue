@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import type { AutofillTarget } from "@/utils/autofill/types";
+import type { TeamNameMapping } from "@/utils/autofill/teamNameMappings";
+import type { ParsedMatch } from "@/utils/matchSheet/types";
 import ActionButton from "./ActionButton.vue";
 import InlineNotice from "./InlineNotice.vue";
 import MatchSheetDetails from "./MatchSheetDetails.vue";
 
-const props = defineProps<{ target: AutofillTarget; targetRoot: Element }>();
+const props = defineProps<{
+  target: AutofillTarget;
+  targetRoot: Element;
+  mappings: readonly TeamNameMapping[] | null;
+}>();
 const { config, state, loading, error, relevant } = useCompanion();
 const selected = ref("");
 const selectedMany = ref<string[]>([]);
@@ -17,17 +23,20 @@ const maxMatches = computed(() => props.target.maxMatches ?? 1);
 const selectableKeys = computed(() =>
   relevant.value
     .filter((item) => {
-      const readiness = props.target.prepare(item.match);
+      const readiness = prepare(item.match);
       return !item.stale && readiness.ready;
     })
     .map((item) => item.key),
 );
+function prepare(match: ParsedMatch) {
+  return props.target.prepare(match, props.mappings ?? undefined);
+}
 function isSelectable(item: (typeof relevant.value)[number]) {
   return selectableKeys.value.includes(item.key);
 }
 function issueFor(item: (typeof relevant.value)[number]) {
   if (item.stale) return "Companion data is stale";
-  return props.target.prepare(item.match).errors.join(" ");
+  return prepare(item.match).errors.join(" ");
 }
 watch([relevant, selectableKeys], ([items, eligible]) => {
   if (multiple.value) {
@@ -55,12 +64,12 @@ const items = computed(() =>
     .filter((item): item is (typeof relevant.value)[number] => Boolean(item)),
 );
 const readiness = computed(() =>
-  item.value ? props.target.prepare(item.value.match) : null,
+  item.value ? prepare(item.value.match) : null,
 );
 const manyReadiness = computed(() =>
   items.value.map((item) => ({
     item,
-    readiness: props.target.prepare(item.match),
+    readiness: prepare(item.match),
   })),
 );
 const unavailable = computed(
@@ -68,6 +77,7 @@ const unavailable = computed(
 );
 const manyReady = computed(
   () =>
+    props.mappings !== null &&
     items.value.length > 0 &&
     items.value.length <= maxMatches.value &&
     manyReadiness.value.every(
@@ -77,11 +87,18 @@ const manyReady = computed(
 async function fill() {
   const current = item.value;
   const prepared = readiness.value;
-  if (!current || current.stale || !prepared?.ready || filling.value) return;
+  if (
+    !current ||
+    current.stale ||
+    !prepared?.ready ||
+    filling.value ||
+    props.mappings === null
+  )
+    return;
   filling.value = true;
   status.value = "Filling Barracks…";
   try {
-    await props.target.fill(props.targetRoot, current.match);
+    await props.target.fill(props.targetRoot, current.match, props.mappings);
     status.value = `Filled ${current.label}. Review the form, then save manually.`;
   } catch (cause) {
     status.value = cause instanceof Error ? cause.message : String(cause);
@@ -90,13 +107,20 @@ async function fill() {
   }
 }
 async function fillMany() {
-  if (!manyReady.value || filling.value || !props.target.fillMany) return;
+  if (
+    !manyReady.value ||
+    filling.value ||
+    !props.target.fillMany ||
+    props.mappings === null
+  )
+    return;
   filling.value = true;
   status.value = `Filling ${items.value.length} Barracks matches…`;
   try {
     await props.target.fillMany(
       props.targetRoot,
       items.value.map((item) => item.match),
+      props.mappings,
     );
     status.value = `Filled ${items.value.length} match scores. Review the form, then save manually.`;
   } catch (cause) {
@@ -160,7 +184,9 @@ function moveMany(key: string, direction: -1 | 1) {
         <ActionButton
           variant="primary"
           size="compact"
-          :disabled="filling || !readiness?.ready || item?.stale"
+          :disabled="
+            filling || mappings === null || !readiness?.ready || item?.stale
+          "
           @click="fill"
         >
           {{ filling ? "Filling…" : target.actionLabel }}

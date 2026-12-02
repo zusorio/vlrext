@@ -1,4 +1,9 @@
 import { CompanionClient, normalizeEndpoint } from "./client";
+import {
+  TEAM_NAME_MAPPINGS_KEY,
+  type TeamNameMapping,
+} from "../autofill/teamNameMappings";
+import { nameKey } from "../matchSheet/grid";
 import { availableMatches } from "./matches";
 import {
   CONFIG_KEY,
@@ -52,6 +57,31 @@ export class CompanionService {
     return job;
   }
   private async execute(command: CompanionCommand) {
+    if (command.type === "team-name-mapping") {
+      const source =
+        typeof command.source === "string" ? command.source.trim() : "";
+      const replacement =
+        typeof command.replacement === "string"
+          ? command.replacement.trim()
+          : "";
+      const key = nameKey(source);
+      const replacementKey = nameKey(replacement);
+      if (!key || (command.replacement !== null && !replacementKey))
+        throw new Error("Enter a source and replacement team name.");
+      if (replacementKey === "decider")
+        throw new Error("DECIDER is reserved for the map veto.");
+
+      const stored = await this.storage.get([TEAM_NAME_MAPPINGS_KEY]);
+      const mappings =
+        (stored[TEAM_NAME_MAPPINGS_KEY] as TeamNameMapping[] | undefined) ?? [];
+      const updated = mappings.filter(
+        (mapping) => nameKey(mapping.source) !== key,
+      );
+      if (replacement) updated.push({ source, replacement });
+      await this.storage.set({ [TEAM_NAME_MAPPINGS_KEY]: updated });
+      return;
+    }
+
     const stored = await this.storage.get([CONFIG_KEY, STATE_KEY]);
     let config =
       (stored[CONFIG_KEY] as CompanionConfig | undefined) ?? emptyConfig();

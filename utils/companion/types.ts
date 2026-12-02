@@ -44,6 +44,7 @@ export type CompanionCommand =
   | { type: "endpoint"; endpoint: string }
   | { type: "sheet"; key: string; enabled: boolean }
   | { type: "match"; key: string; selected: boolean }
+  | { type: "team-name-mapping"; source: string; replacement: string | null }
   | { type: "disconnect" };
 export type CompanionReply = { ok: true } | { ok: false; error: string };
 export const emptyConfig = (): CompanionConfig => ({

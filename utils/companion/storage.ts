@@ -6,6 +6,10 @@ import {
   type CompanionConfig,
   type CompanionState,
 } from "./types";
+import {
+  TEAM_NAME_MAPPINGS_KEY,
+  type TeamNameMapping,
+} from "../autofill/teamNameMappings";
 
 export const companionConfig = storage.defineItem<CompanionConfig>(
   `local:${CONFIG_KEY}`,
@@ -15,4 +19,9 @@ export const companionConfig = storage.defineItem<CompanionConfig>(
 export const companionState = storage.defineItem<CompanionState>(
   `local:${STATE_KEY}`,
   { fallback: emptyState() },
+);
+
+export const teamNameMappings = storage.defineItem<TeamNameMapping[]>(
+  `local:${TEAM_NAME_MAPPINGS_KEY}`,
+  { fallback: [] },
 );

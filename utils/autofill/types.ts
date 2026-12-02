@@ -1,4 +1,5 @@
 import type { ParsedMatch } from "../matchSheet/types";
+import type { TeamNameMapping } from "./teamNameMappings";
 
 export interface AutofillReadiness {
   ready: boolean;
@@ -23,9 +24,20 @@ export interface AutofillTarget {
   /** Optional inline mount point for compact destination controls. */
   uiAnchor?: (root: Element) => Element;
   findRoots(scope: ParentNode): Element[];
-  prepare(match: ParsedMatch): AutofillReadiness;
-  fill(root: Element, match: ParsedMatch): Promise<void>;
-  fillMany?(root: Element, matches: ParsedMatch[]): Promise<void>;
+  prepare(
+    match: ParsedMatch,
+    mappings?: readonly TeamNameMapping[],
+  ): AutofillReadiness;
+  fill(
+    root: Element,
+    match: ParsedMatch,
+    mappings?: readonly TeamNameMapping[],
+  ): Promise<void>;
+  fillMany?(
+    root: Element,
+    matches: ParsedMatch[],
+    mappings?: readonly TeamNameMapping[],
+  ): Promise<void>;
 }
 
 export type AutofillPreparation<T> =
@@ -45,7 +57,10 @@ export interface AutofillTargetDefinition<T> {
   maxMatches?: number;
   uiAnchor?: (root: Element) => Element;
   selector: string;
-  prepare(match: ParsedMatch): AutofillPreparation<T>;
+  prepare(
+    match: ParsedMatch,
+    mappings?: readonly TeamNameMapping[],
+  ): AutofillPreparation<T>;
   apply(root: Element, value: T): Promise<void>;
   applyMany?(root: Element, values: T[]): Promise<void>;
 }
@@ -63,8 +78,8 @@ export function defineAutofillTarget<T>(
     uiAnchor: definition.uiAnchor,
     findRoots: (scope) =>
       Array.from(scope.querySelectorAll(definition.selector)),
-    prepare(match) {
-      const result = definition.prepare(match);
+    prepare(match, mappings) {
+      const result = definition.prepare(match, mappings);
       return result.ok
         ? {
             ready: true,
@@ -79,19 +94,25 @@ export function defineAutofillTarget<T>(
             errors: result.errors,
           };
     },
-    async fill(root, match) {
-      const result = definition.prepare(match);
+    async fill(root, match, mappings) {
+      const result = definition.prepare(match, mappings);
       if (!result.ok) throw new Error(result.errors.join(" "));
       await definition.apply(root, result.value);
     },
     ...(definition.maxMatches
       ? {
-          async fillMany(root: Element, matches: ParsedMatch[]) {
+          async fillMany(
+            root: Element,
+            matches: ParsedMatch[],
+            mappings?: readonly TeamNameMapping[],
+          ) {
             if (matches.length > definition.maxMatches!)
               throw new Error(
                 `${definition.label} supports at most ${definition.maxMatches} matches.`,
               );
-            const prepared = matches.map((match) => definition.prepare(match));
+            const prepared = matches.map((match) =>
+              definition.prepare(match, mappings),
+            );
             const errors = prepared.flatMap((result) =>
               result.ok ? [] : result.errors,
             );

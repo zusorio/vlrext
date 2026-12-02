@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import MatchSheetDetails from "./MatchSheetDetails.vue";
 import CompanionMatchPicker from "./CompanionMatchPicker.vue";
+import { useTeamNameMappings } from "@/composables/useTeamNameMappings";
 import { parseClipboardMatches } from "@/utils/matchSheet";
 import type { AutofillTarget } from "@/utils/autofill/types";
 import IconButton from "./IconButton.vue";
 
 const props = defineProps<{ target: AutofillTarget; targetRoot: Element }>();
+const { mappings, error: mappingError } = useTeamNameMappings();
 const clipboardText = ref("");
 const clipboardPreview = ref(false);
 const busyAction = ref<"read" | "fill" | null>(null);
@@ -20,7 +22,9 @@ const clipboardMatch = computed(() => {
   }
 });
 const readiness = computed(() =>
-  clipboardMatch.value ? props.target.prepare(clipboardMatch.value) : null,
+  clipboardMatch.value
+    ? props.target.prepare(clipboardMatch.value, mappings.value ?? undefined)
+    : null,
 );
 
 async function openSettings() {
@@ -39,7 +43,7 @@ async function openSettings() {
 }
 
 async function readClipboard(fillForm: boolean) {
-  if (busyAction.value) return;
+  if (busyAction.value || mappings.value === null) return;
   busyAction.value = fillForm ? "fill" : "read";
   status.value = "Reading clipboard…";
   statusType.value = "neutral";
@@ -57,7 +61,8 @@ async function readClipboard(fillForm: boolean) {
     }
     const match = sheet.matches[0];
     if (!match) return;
-    const prepared = props.target.prepare(match);
+    const currentMappings = mappings.value;
+    const prepared = props.target.prepare(match, currentMappings);
 
     if (!prepared.ready) {
       status.value = prepared.errors.join(" ");
@@ -73,7 +78,7 @@ async function readClipboard(fillForm: boolean) {
     }
 
     status.value = "Filling Barracks…";
-    await props.target.fill(props.targetRoot, match);
+    await props.target.fill(props.targetRoot, match, currentMappings);
     status.value = "Form filled. Review it, then save manually when ready.";
     statusType.value = "success";
   } catch (error) {
@@ -93,18 +98,22 @@ async function readClipboard(fillForm: boolean) {
     class="my-[18px] block box-border w-full rounded-lg border border-[#2b3445] bg-[#101722] text-[13px] leading-[1.4] text-[#eef2f7] shadow-[0_6px_18px_rgb(0_0_0_/_18%)] [font-family:Inter,ui-sans-serif,system-ui,sans-serif]"
     :aria-label="`VLREXT ${target.label} autofill`"
   >
-    <CompanionMatchPicker :target="target" :target-root="targetRoot">
+    <CompanionMatchPicker
+      :target="target"
+      :target-root="targetRoot"
+      :mappings="mappings"
+    >
       <template #tools>
         <IconButton
           label="Preview clipboard match"
           icon="clipboard-preview"
-          :disabled="Boolean(busyAction)"
+          :disabled="Boolean(busyAction) || mappings === null"
           @click="readClipboard(false)"
         />
         <IconButton
           :label="`Fill ${target.label.toLocaleLowerCase()} from clipboard`"
           icon="clipboard-fill"
-          :disabled="Boolean(busyAction)"
+          :disabled="Boolean(busyAction) || mappings === null"
           @click="readClipboard(true)"
         />
         <IconButton
@@ -114,6 +123,14 @@ async function readClipboard(fillForm: boolean) {
         />
       </template>
     </CompanionMatchPicker>
+
+    <p
+      v-if="mappingError"
+      role="alert"
+      class="m-0 border-t border-[#2b3445] px-3 py-[7px] text-[12px] text-[#ffadb5]"
+    >
+      Could not load team name mappings. {{ mappingError }}
+    </p>
 
     <p
       v-if="status"

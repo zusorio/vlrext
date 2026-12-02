@@ -1,5 +1,6 @@
 import { nameKey } from "../../matchSheet/grid";
 import type { ParsedMatch } from "../../matchSheet/types";
+import { mapTeamName, type TeamNameMapping } from "../teamNameMappings";
 import { defineAutofillTarget } from "../types";
 import {
   availableOptions,
@@ -28,7 +29,10 @@ function scoreFor(match: ParsedMatch, team: string) {
   )?.score;
 }
 
-export function toScheduleCountdownMatch(match: ParsedMatch):
+export function toScheduleCountdownMatch(
+  match: ParsedMatch,
+  mappings?: readonly TeamNameMapping[],
+):
   | {
       ok: true;
       value: ScheduleCountdownMatch;
@@ -85,16 +89,21 @@ export function toScheduleCountdownMatch(match: ParsedMatch):
         ? "Team 1"
         : "Team 2";
 
+  const mappedTeam1 = mapTeamName(team1, mappings);
+  const mappedTeam2 = mapTeamName(team2, mappings);
+  if (nameKey(mappedTeam1) === nameKey(mappedTeam2))
+    return { ok: false, errors: ["Both teams map to the same Barracks team."] };
+
   return {
     ok: true,
     value: {
-      team1,
-      team2,
+      team1: mappedTeam1,
+      team2: mappedTeam2,
       score1: noScoreYet ? null : team1Score!.value,
       score2: noScoreYet ? null : team2Score!.value,
       winner,
     },
-    summary: `${team1} vs ${team2} · ${noScoreYet ? "score pending" : `${team1Score!.value}-${team2Score!.value}`}`,
+    summary: `${mappedTeam1} vs ${mappedTeam2} · ${noScoreYet ? "score pending" : `${team1Score!.value}-${team2Score!.value}`}`,
     warnings: [],
   };
 }
@@ -172,9 +181,7 @@ export const barracksScheduleCountdownTarget =
     actionLabel: "Fill match scores",
     maxMatches: 8,
     selector: "app-val-schedule-cd-sp-eight-v4",
-    prepare(match) {
-      return toScheduleCountdownMatch(match);
-    },
+  prepare: toScheduleCountdownMatch,
     apply: async (root, value) => fillBarracksScheduleCountdown(root, [value]),
     applyMany: fillBarracksScheduleCountdown,
   });

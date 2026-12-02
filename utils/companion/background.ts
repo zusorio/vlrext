@@ -40,7 +40,7 @@ export function startCompanionBackground() {
     void service
       .handle(request.command as CompanionCommand)
       .then(async (reply) => {
-        await schedule();
+        if (request.command?.type !== "team-name-mapping") await schedule();
         sendResponse(reply);
       })
       .catch((error) => sendResponse({ ok: false, error: String(error) }));

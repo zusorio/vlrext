@@ -2,6 +2,7 @@ import * as clientApi from "../utils/companion/client";
 import * as matchesApi from "../utils/companion/matches";
 import * as serviceApi from "../utils/companion/service";
 import * as typesApi from "../utils/companion/types";
+import { TEAM_NAME_MAPPINGS_KEY } from "../utils/autofill/teamNameMappings";
 import { companion as rows, fullMatch } from "./matchSheetFixtures.mjs";
 
 const api = { ...clientApi, ...matchesApi, ...serviceApi, ...typesApi };
@@ -65,6 +66,27 @@ function harness() {
     tick: (ms) => (clock += ms),
   };
 }
+
+test("team mappings can be saved, updated, and removed independently of the connection", async () => {
+  const { service, storage } = harness();
+  const update = (source, replacement) =>
+    service.handle({ type: "team-name-mapping", source, replacement });
+  const savedMappings = async () =>
+    (await storage.get([TEAM_NAME_MAPPINGS_KEY]))[TEAM_NAME_MAPPINGS_KEY];
+
+  expect(await Promise.all([update("Alpha", "Alpha Team"), update("Beta", "Beta Team")]))
+    .toEqual([{ ok: true }, { ok: true }]);
+  expect(await update(" AL-PHA ", " Alpha Esports ")).toEqual({ ok: true });
+  expect(await update("Beta", " ")).toMatchObject({ ok: false });
+  await service.handle({ type: "endpoint", endpoint });
+  await service.handle({ type: "disconnect" });
+  expect(await savedMappings()).toEqual([
+    { source: "Beta", replacement: "Beta Team" },
+    { source: "AL-PHA", replacement: "Alpha Esports" },
+  ]);
+  expect(await update("beta", null)).toEqual({ ok: true });
+  expect(await savedMappings()).toEqual([{ source: "AL-PHA", replacement: "Alpha Esports" }]);
+});
 
 test("endpoint normalization accepts instance and copied sheet URLs without duplicating paths", () => {
   for (const path of [
